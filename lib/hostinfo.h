@@ -183,6 +183,9 @@ public:
     static bool parse_openwrt_model(
         FILE* file, char* model, const int model_size
     );
+    static const char* arm_cpu_part_name(
+        const char* implementer, const char* part
+    );
     static bool get_docker_version_string(
         DOCKER_TYPE type, const char* raw, std::string& version
     );
