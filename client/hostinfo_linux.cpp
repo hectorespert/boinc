@@ -262,6 +262,7 @@ static const ARM_CPU_PART arm_cpu_parts[] = {
     {0x41, 0xd81, "Cortex-A720"},
     {0x41, 0xd87, "Cortex-A725"},
     {0x51, 0x001, "Oryon"},
+    {0x51, 0x002, "Oryon-2"},
 };
 
 // ARM core designers by the MIDR "CPU implementer" field

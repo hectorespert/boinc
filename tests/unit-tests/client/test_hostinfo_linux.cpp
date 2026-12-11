@@ -167,11 +167,13 @@ namespace test_hostinfo_linux {
         EXPECT_STREQ("ARM Cortex-A510", model);
         EXPECT_TRUE(HOST_INFO::arm_cpu_model("0x51", "0x001", model, sizeof(model)));
         EXPECT_STREQ("Qualcomm Oryon", model);
+        EXPECT_TRUE(HOST_INFO::arm_cpu_model("0x51", "0x002", model, sizeof(model)));
+        EXPECT_STREQ("Qualcomm Oryon-2", model);
     }
 
     TEST_F(test_hostinfo_linux, arm_cpu_model_unknown_core) {
         char model[256] = "";
-        EXPECT_TRUE(HOST_INFO::arm_cpu_model("0x51", "0x804", model, sizeof(model)));
+        EXPECT_TRUE(HOST_INFO::arm_cpu_model("0x51", "0x805", model, sizeof(model)));
         EXPECT_STREQ("Qualcomm", model);
     }
 
