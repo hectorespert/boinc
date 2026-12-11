@@ -703,14 +703,13 @@ static void parse_cpuinfo_linux(HOST_INFO& host) {
     }
 #else
     // arm64 kernels give no "model name", only the MIDR fields;
-    // name the core from them.
+    // name the implementer and core from them.
     // With mixed cores (big.LITTLE) this is the first CPU's.
     //
     if (!model_found) {
-        const char* name = HOST_INFO::arm_cpu_part_name(implementer, cpu_part);
-        if (name) {
-            safe_strcpy(model_buf, name);
-        }
+        HOST_INFO::arm_cpu_model(
+            implementer, cpu_part, model_buf, sizeof(model_buf)
+        );
     }
     if (model_info_found) {
         safe_strcat(model_buf, " [");

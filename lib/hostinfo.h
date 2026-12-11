@@ -186,6 +186,11 @@ public:
     static const char* arm_cpu_part_name(
         const char* implementer, const char* part
     );
+    static const char* arm_cpu_implementer_name(const char* implementer);
+    static bool arm_cpu_model(
+        const char* implementer, const char* part,
+        char* model, const int model_size
+    );
     static bool get_docker_version_string(
         DOCKER_TYPE type, const char* raw, std::string& version
     );

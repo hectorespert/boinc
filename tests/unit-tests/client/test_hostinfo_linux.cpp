@@ -142,4 +142,43 @@ namespace test_hostinfo_linux {
         EXPECT_EQ(nullptr, HOST_INFO::arm_cpu_part_name(nullptr, "0xd03"));
         EXPECT_EQ(nullptr, HOST_INFO::arm_cpu_part_name("0x41", nullptr));
     }
+
+    TEST_F(test_hostinfo_linux, arm_cpu_implementer_name_known) {
+        EXPECT_STREQ("ARM", HOST_INFO::arm_cpu_implementer_name("0x41"));
+        EXPECT_STREQ("Qualcomm", HOST_INFO::arm_cpu_implementer_name("0x51"));
+        EXPECT_STREQ("Ampere", HOST_INFO::arm_cpu_implementer_name("0xc0"));
+    }
+
+    TEST_F(test_hostinfo_linux, arm_cpu_implementer_name_unknown) {
+        EXPECT_EQ(nullptr, HOST_INFO::arm_cpu_implementer_name("0x00"));
+    }
+
+    TEST_F(test_hostinfo_linux, arm_cpu_implementer_name_invalid) {
+        EXPECT_EQ(nullptr, HOST_INFO::arm_cpu_implementer_name(""));
+        EXPECT_EQ(nullptr, HOST_INFO::arm_cpu_implementer_name("0x51 x"));
+        EXPECT_EQ(nullptr, HOST_INFO::arm_cpu_implementer_name(nullptr));
+    }
+
+    TEST_F(test_hostinfo_linux, arm_cpu_model_known_core) {
+        char model[256] = "";
+        EXPECT_TRUE(HOST_INFO::arm_cpu_model("0x41", "0xd08", model, sizeof(model)));
+        EXPECT_STREQ("ARM Cortex-A72", model);
+        EXPECT_TRUE(HOST_INFO::arm_cpu_model("0x41", "0xd46", model, sizeof(model)));
+        EXPECT_STREQ("ARM Cortex-A510", model);
+        EXPECT_TRUE(HOST_INFO::arm_cpu_model("0x51", "0x001", model, sizeof(model)));
+        EXPECT_STREQ("Qualcomm Oryon", model);
+    }
+
+    TEST_F(test_hostinfo_linux, arm_cpu_model_unknown_core) {
+        char model[256] = "";
+        EXPECT_TRUE(HOST_INFO::arm_cpu_model("0x51", "0x804", model, sizeof(model)));
+        EXPECT_STREQ("Qualcomm", model);
+    }
+
+    TEST_F(test_hostinfo_linux, arm_cpu_model_unknown_implementer) {
+        char model[256] = "unchanged";
+        EXPECT_FALSE(HOST_INFO::arm_cpu_model("0x00", "0xd08", model, sizeof(model)));
+        EXPECT_FALSE(HOST_INFO::arm_cpu_model(nullptr, nullptr, model, sizeof(model)));
+        EXPECT_STREQ("unchanged", model);
+    }
 }
