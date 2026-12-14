@@ -32,9 +32,11 @@
 
 #include <string.h>
 #include <string>
+#include <vector>
 #include <fmt/format.h>
 
 using std::string;
+using std::vector;
 using fmt::format;
 
 #include "util.h"
@@ -98,21 +100,68 @@ static string summary_json(
     );
 }
 
+// If the client reported the GPU instances of the given type,
+// append an entry for each distinct model (and RAM size) to out.
+// Old clients report only the most capable instance and a count;
+// return false in that case.
+//
+static bool instances_json(
+    vector<GPU_INSTANCE>& instances, int proc_type, const char* type,
+    const char* driver_version, int opencl_version, string& out
+) {
+    struct MODEL {
+        string name;
+        int ram_mb;
+        int count;
+    };
+    vector<MODEL> models;
+    for (GPU_INSTANCE& gi: instances) {
+        if (gi.proc_type != proc_type) continue;
+        int ram_mb = (int)(gi.ram/MEGA);
+        bool found = false;
+        for (MODEL& m: models) {
+            if (m.name == gi.model && m.ram_mb == ram_mb) {
+                m.count++;
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            models.push_back({gi.model, ram_mb, 1});
+        }
+    }
+    if (models.empty()) return false;
+    for (MODEL& m: models) {
+        if (!out.empty()) out += ",\n";
+        out += summary_json(
+            type, m.name.c_str(), m.count, m.ram_mb,
+            driver_version, opencl_version
+        );
+    }
+    return true;
+}
+
 string COPROCS::summary_string_json() {
     char buf[256];
     string out = "";
     if (nvidia.count) {
         sprintf(buf, "%d", nvidia.display_driver_version);
-        out += summary_json(
-            "nvidia",
-            nvidia.cuda_prop.name,
-            nvidia.count,
-            (int)(nvidia.cuda_prop.totalGlobalMem/MEGA),
-            buf,
-            nvidia.opencl_prop.opencl_device_version_int
-        );
+        if (!instances_json(instances, PROC_TYPE_NVIDIA_GPU, "nvidia",
+            buf, nvidia.opencl_prop.opencl_device_version_int, out
+        )) {
+            out += summary_json(
+                "nvidia",
+                nvidia.cuda_prop.name,
+                nvidia.count,
+                (int)(nvidia.cuda_prop.totalGlobalMem/MEGA),
+                buf,
+                nvidia.opencl_prop.opencl_device_version_int
+            );
+        }
     }
-    if (ati.count) {
+    if (ati.count && !instances_json(instances, PROC_TYPE_AMD_GPU, "amd",
+        ati.version, ati.opencl_prop.opencl_device_version_int, out
+    )) {
         if (!out.empty()) out += ",\n";
         out += summary_json(
             "amd",
@@ -121,7 +170,10 @@ string COPROCS::summary_string_json() {
             ati.opencl_prop.opencl_device_version_int
         );
     }
-    if (intel_gpu.count) {
+    if (intel_gpu.count && !instances_json(instances, PROC_TYPE_INTEL_GPU,
+        "intel", intel_gpu.opencl_prop.opencl_driver_version,
+        intel_gpu.opencl_prop.opencl_device_version_int, out
+    )) {
         if (!out.empty()) out += ",\n";
         out += summary_json(
             "intel",

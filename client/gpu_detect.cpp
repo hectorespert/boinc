@@ -237,6 +237,63 @@ void COPROCS::detect_gpus(vector<string> &warnings) {
 
 // for each GPU type, scan the GPUs we detected
 // (e.g. the vector nvidia_gpus).
+static void add_instance(
+    vector<GPU_INSTANCE>& instances, int proc_type, int device_num,
+    const char* model, double ram, double peak_flops
+) {
+    GPU_INSTANCE gi;
+    gi.proc_type = proc_type;
+    gi.device_num = device_num;
+    safe_strcpy(gi.model, model);
+    gi.ram = ram;
+    gi.peak_flops = peak_flops;
+    instances.push_back(gi);
+}
+
+static void add_opencl_instances(
+    vector<GPU_INSTANCE>& instances, int proc_type,
+    vector<OPENCL_DEVICE_PROP>& opencls
+) {
+    for (OPENCL_DEVICE_PROP& p: opencls) {
+        if (p.is_used != COPROC_USED) continue;
+        add_instance(instances, proc_type, p.device_num,
+            p.name, (double)p.global_mem_size, p.peak_flops
+        );
+    }
+}
+
+// Record each GPU instance that's used.
+// Use the vendor API (CUDA, CAL) info if available, else OpenCL.
+// Must be called after correlation (which sets is_used)
+// and before the detection vectors are cleared.
+//
+static void get_instances(vector<GPU_INSTANCE>& instances) {
+    instances.clear();
+    if (nvidia_gpus.size()) {
+        for (COPROC_NVIDIA& c: nvidia_gpus) {
+            if (c.is_used != COPROC_USED) continue;
+            add_instance(instances, PROC_TYPE_NVIDIA_GPU, c.device_num,
+                c.cuda_prop.name, (double)c.cuda_prop.totalGlobalMem,
+                c.peak_flops
+            );
+        }
+    } else {
+        add_opencl_instances(instances, PROC_TYPE_NVIDIA_GPU, nvidia_opencls);
+    }
+    if (ati_gpus.size()) {
+        for (COPROC_ATI& c: ati_gpus) {
+            if (c.is_used != COPROC_USED) continue;
+            add_instance(instances, PROC_TYPE_AMD_GPU, c.device_num,
+                c.name, c.attribs.localRAM*MEGA, c.peak_flops
+            );
+        }
+    } else {
+        add_opencl_instances(instances, PROC_TYPE_AMD_GPU, ati_opencls);
+    }
+    add_opencl_instances(instances, PROC_TYPE_INTEL_GPU, intel_gpu_opencls);
+    add_opencl_instances(instances, PROC_TYPE_APPLE_GPU, apple_gpu_opencls);
+}
+
 // Find the most capable one, and the ones equivalent to it.
 // Also correlate OpenCL GPUs with CUDA/CAL GPUs.
 // Then create a single COPROC (with appropriate count)
@@ -258,6 +315,7 @@ void COPROCS::correlate_gpus(
     apple_gpu.correlate(use_all, ignore_gpu_instance[PROC_TYPE_APPLE_GPU]);
 #endif
     correlate_opencl(use_all, ignore_gpu_instance);
+    get_instances(instances);
 
     for (i=0; i<cpu_opencls.size(); i++) {
         gstate.host_info.opencl_cpu_prop[gstate.host_info.num_opencl_cpu_platforms++] = cpu_opencls[i];

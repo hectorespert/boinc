@@ -174,6 +174,55 @@ void COPROC::check_count(const char* ctype) {
     }
 }
 
+void GPU_INSTANCE::clear() {
+    proc_type = PROC_TYPE_CPU;
+    device_num = 0;
+    safe_strcpy(model, "");
+    ram = 0;
+    peak_flops = 0;
+}
+
+#ifndef _USING_FCGI_
+void GPU_INSTANCE::write_xml(MIOFILE& f) {
+    char buf[1024];
+    xml_escape(model, buf, sizeof(buf));
+    f.printf(
+        "<gpu_instance>\n"
+        "   <type>%s</type>\n"
+        "   <device_num>%d</device_num>\n"
+        "   <model>%s</model>\n"
+        "   <ram>%f</ram>\n"
+        "   <peak_flops>%f</peak_flops>\n"
+        "</gpu_instance>\n",
+        proc_type_name_xml(proc_type), device_num, buf, ram, peak_flops
+    );
+}
+#endif
+
+int GPU_INSTANCE::parse(XML_PARSER& xp) {
+    char buf[256];
+    clear();
+    while (!xp.get_tag()) {
+        if (xp.match_tag("/gpu_instance")) {
+            // only the vendor GPUs are merged into a single COPROC
+            //
+            if (!coproc_name_is_big4(proc_type_name_xml(proc_type))) {
+                return ERR_XML_PARSE;
+            }
+            return 0;
+        }
+        if (xp.parse_str("type", buf, sizeof(buf))) {
+            proc_type = coproc_name_to_proc_type(buf);
+            continue;
+        }
+        if (xp.parse_int("device_num", device_num)) continue;
+        if (xp.parse_str("model", model, sizeof(model))) continue;
+        if (xp.parse_double("ram", ram)) continue;
+        if (xp.parse_double("peak_flops", peak_flops)) continue;
+    }
+    return ERR_XML_PARSE;
+}
+
 int COPROCS::parse(XML_PARSER& xp) {
     int retval;
 
@@ -241,6 +290,14 @@ int COPROCS::parse(XML_PARSER& xp) {
                     coprocs[n_rsc++] = std::move(cp);
                 }
             }
+            continue;
+        }
+        if (xp.match_tag("gpu_instance")) {
+            GPU_INSTANCE gi;
+            if (!gi.parse(xp) && instances.size() < MAX_RSC*MAX_COPROC_INSTANCES) {
+                instances.push_back(gi);
+            }
+            continue;
         }
     }
     return ERR_XML_PARSE;
@@ -270,6 +327,9 @@ void COPROCS::write_xml(MIOFILE& mf, bool scheduler_rpc) {
         default:
             coprocs[i].write_xml(mf, scheduler_rpc);
         }
+    }
+    for (GPU_INSTANCE& gi: instances) {
+        gi.write_xml(mf);
     }
 
     mf.printf("    </coprocs>\n");
