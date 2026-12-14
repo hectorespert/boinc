@@ -283,6 +283,18 @@ void CLIENT_STATE::detect_platforms() {
 #error Mac client now requires a 64-bit system
 #endif
 
+#elif defined(__linux__) && ( defined(__i386__) || defined(__x86_64__) ) \
+    && !defined(__GLIBC__) && !defined(ANDROID)
+    // x86 Linux with a C library other than glibc (e.g. musl on Alpine
+    // or OpenWrt). Apps for x86_64-pc-linux-gnu and i686-pc-linux-gnu
+    // may need glibc, so use the platforms set at build time.
+    // The glibc platforms can still be added with <alt_platform>
+    // in cc_config.xml.
+    add_platform(HOSTTYPE);
+#ifdef HOSTTYPEALT
+    add_platform(HOSTTYPEALT);
+#endif
+
 #elif defined(__linux__) && ( defined(__i386__) || defined(__x86_64__) )
     // Let's try to support both 32 and 64 bit applications in one client
     // regardless of whether it is a 32 or 64 bit client
