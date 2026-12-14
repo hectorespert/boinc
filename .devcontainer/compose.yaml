@@ -1,0 +1,39 @@
+# BOINC server development environment:
+#   db   MariaDB (official image)
+#   dev  build toolchain, Apache + PHP and the project daemons; this is the
+#        container you work in. The scheduler CGI, upload handler, web code
+#        and daemons all need the same project directory, so they stay
+#        together.
+#
+# BOINC_SRC (the repository path on the host) comes from .env, written by
+# initializeCommand in devcontainer.json. The tree is mounted at the same
+# path so autotools/libtool absolute paths stay valid on both sides.
+name: boinc-server-dev
+
+services:
+  db:
+    image: docker.io/library/mariadb:11.8
+    environment:
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+      MARIADB_USER: boinc
+      MARIADB_PASSWORD: boinc
+    volumes:
+      - ./db-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  dev:
+    build: .
+    command: sleep infinity
+    volumes:
+      - ${BOINC_SRC:?run initializeCommand from devcontainer.json first}:${BOINC_SRC}
+    working_dir: ${BOINC_SRC}
+    ports:
+      # Web site: http://localhost:8080/boincdev/
+      - "8080:80"
+    depends_on:
+      db:
+        condition: service_healthy

@@ -1,0 +1,15 @@
+{
+  "name": "BOINC server",
+
+  // Writes the host path of the repository for compose.yaml, which mounts
+  // the tree at the same path inside the container.
+  "initializeCommand": "echo \"BOINC_SRC=${localWorkspaceFolder}\" > \"${localWorkspaceFolder}/.devcontainer/.env\"",
+
+  "dockerComposeFile": "compose.yaml",
+  "service": "dev",
+  "workspaceFolder": "${localWorkspaceFolder}",
+
+  "remoteUser": "ubuntu",
+
+  "postStartCommand": "${containerWorkspaceFolder}/.devcontainer/start-services.sh"
+}
