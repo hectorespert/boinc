@@ -217,7 +217,17 @@ cmd_logs() {
     tail -F "${PROJECT_ROOT}"/log_*/*.log /var/log/apache2/error.log
 }
 
+# VS Code debug configuration for Xdebug (.vscode/ is in .gitignore)
+install_launch_json() {
+    if [ ! -f "${SRC}/.vscode/launch.json" ]; then
+        mkdir -p "${SRC}/.vscode"
+        cp "${SRC}/.devcontainer/vscode-launch.json" "${SRC}/.vscode/launch.json"
+        echo "Created .vscode/launch.json for Xdebug."
+    fi
+}
+
 cmd_setup() {
+    install_launch_json
     cmd_build
     cmd_create_project
 }

@@ -48,6 +48,29 @@ request uses the new binary.
 
 **Logs**: `boinc-dev logs` follows the daemon logs and the Apache error log.
 
+## Debugging PHP with Xdebug
+
+Xdebug is installed and the VS Code extension `xdebug.php-debug` is added to
+the container. `boinc-dev setup` creates `.vscode/launch.json` from
+`.devcontainer/vscode-launch.json` if it does not exist (`.vscode/` is in
+`.gitignore`).
+
+1. Start **Listen for Xdebug (BOINC web)** in the Run and Debug view.
+2. Set breakpoints in `html/inc`, `html/user` or `html/ops`.
+3. Open the page in the browser.
+
+Apache runs the copy of the files in the project directory; the
+`pathMappings` of the launch configuration map them to the sources in the
+checkout. `html/user/index.php` is a copy of `html/user/sample_index.php`, so
+breakpoints in `sample_index.php` are not hit.
+
+Every web request connects to the debugger when it is listening, and runs
+normally when it is not. Command line scripts only connect when asked, so the
+cron tasks don't stop at breakpoints:
+
+    cd ~/projects/boincdev/html/ops
+    XDEBUG_TRIGGER=1 php some_script.php
+
 ## Notes
 
 - The server is built in-tree, as in CI (`./configure --enable-server

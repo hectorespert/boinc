@@ -34,6 +34,7 @@ RUN apt-get update \
         php-mbstring \
         php-mysql \
         php-xml \
+        php-xdebug \
         pkg-config \
         python-is-python3 \
         python3 \
@@ -61,6 +62,8 @@ RUN userdel -r ubuntu \
 COPY apache-boinc.conf /etc/apache2/conf-available/boinc.conf
 COPY php-dev.ini /etc/php/8.3/apache2/conf.d/99-boinc-dev.ini
 COPY php-dev.ini /etc/php/8.3/cli/conf.d/99-boinc-dev.ini
+COPY xdebug-apache.ini /etc/php/8.3/apache2/conf.d/99-boinc-xdebug.ini
+COPY xdebug-cli.ini /etc/php/8.3/cli/conf.d/99-boinc-xdebug.ini
 RUN a2enmod cgi && a2enconf boinc
 
 COPY supervisord.conf /etc/supervisor/conf.d/boinc.conf
