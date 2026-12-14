@@ -22,7 +22,7 @@ cd "$SRC/tools"
     --srcdir "$SRC" \
     --project_root "$PROOT" \
     --url_base http://localhost:8080/ \
-    --db_user boinc --db_passwd boinc \
+    --db_host db --db_user boinc --db_passwd boinc \
     "$NAME" "$NAME@dev"
 
 # Local dev: don't send sign-up emails/IPs to stopforumspam.com.

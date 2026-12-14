@@ -1,17 +1,15 @@
 {
   "name": "BOINC server",
-  "build": { "dockerfile": "Dockerfile" },
 
-  // Mount the tree at the same path as on the host, so autotools/libtool
-  // absolute paths stay valid when building from either side.
-  "workspaceMount": "source=${localWorkspaceFolder},target=${localWorkspaceFolder},type=bind",
+  // Writes the host path of the repository for compose.yaml, which mounts
+  // the tree at the same path inside the container.
+  "initializeCommand": "echo \"BOINC_SRC=${localWorkspaceFolder}\" > \"${localWorkspaceFolder}/.devcontainer/.env\"",
+
+  "dockerComposeFile": "compose.yaml",
+  "service": "dev",
   "workspaceFolder": "${localWorkspaceFolder}",
 
   "remoteUser": "ubuntu",
-  "containerUser": "ubuntu",
-
-  // Web site: http://localhost:8080/boincdev/
-  "appPort": ["8080:80"],
 
   "postStartCommand": "${containerWorkspaceFolder}/.devcontainer/start-services.sh"
 }

@@ -1,5 +1,5 @@
-# Development container for the BOINC server: build toolchain, MariaDB,
-# Apache + PHP, all in one container (no compose needed).
+# Development container for the BOINC server: build toolchain, Apache + PHP
+# and the project daemons. MariaDB runs in its own container (compose.yaml).
 #
 # Same Ubuntu release as the host so binaries built in the shared source
 # tree work on both sides.
@@ -11,11 +11,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         autoconf automake libtool m4 make pkg-config g++ gdb git \
         ca-certificates curl sudo less vim-tiny procps \
         default-libmysqlclient-dev libssl-dev libcurl4-openssl-dev \
-        libfmt-dev nlohmann-json3-dev zlib1g-dev \
-        mariadb-server mariadb-client \
+        libfmt-dev libzip-dev nlohmann-json3-dev zlib1g-dev \
+        mariadb-client \
         apache2 libapache2-mod-php php-cli php-mysql php-gd php-xml \
         php-mbstring php-curl composer \
-        python3 python-is-python3 python3-mysqldb \
+        python3 python-is-python3 python3-mysqldb python3-setuptools \
     && rm -rf /var/lib/apt/lists/*
 
 # The image's default "ubuntu" user (uid 1000) runs the project, as boincadm
