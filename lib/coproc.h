@@ -396,6 +396,27 @@ struct COPROC_APPLE : public COPROC {
 
 typedef std::vector<int> IGNORE_GPU_INSTANCE[NPROC_TYPES];
 
+// Description of a single GPU instance that the client uses.
+// Scheduling uses only the per-vendor COPROC
+// (which describes the most capable instance);
+// this is sent to the server only so that it can show
+// the actual models of hosts with different GPUs of the same vendor.
+//
+struct GPU_INSTANCE {
+    int proc_type;          // PROC_TYPE_*
+    int device_num;
+    char model[256];
+    double ram;             // bytes
+    double peak_flops;
+
+    GPU_INSTANCE() {clear();}
+    void clear();
+#ifndef _USING_FCGI_
+    void write_xml(MIOFILE&);
+#endif
+    int parse(XML_PARSER&);
+};
+
 struct COPROCS {
     int n_rsc;
     COPROC coprocs[MAX_RSC];
@@ -410,6 +431,10 @@ struct COPROCS {
     COPROC_ATI ati;
     COPROC_INTEL intel_gpu;
     COPROC_APPLE apple_gpu;
+
+    // the GPU instances in use, possibly of different models
+    //
+    std::vector<GPU_INSTANCE> instances;
 
     void write_xml(MIOFILE& out, bool scheduler_rpc);
     void get(
@@ -467,6 +492,7 @@ struct COPROCS {
         ati.clear();
         intel_gpu.clear();
         apple_gpu.clear();
+        instances.clear();
         COPROC c;
         strcpy(c.type, "CPU");
         c.clear_usage();
