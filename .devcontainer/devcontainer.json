@@ -1,0 +1,24 @@
+// Development container for the BOINC server (scheduler, daemons and web site).
+// See .devcontainer/README.md for usage.
+{
+    "name": "BOINC server",
+    "dockerComposeFile": "docker-compose.yml",
+    "service": "boinc",
+    "workspaceFolder": "/workspaces/boinc",
+    "shutdownAction": "stopCompose",
+    // keep supervisord (Apache, cron and the web file sync) as the main process
+    "overrideCommand": false,
+    "remoteUser": "boincadm",
+    // build the server and create the test project (only on first creation)
+    "postCreateCommand": "boinc-dev setup",
+    // start the project daemons each time the container starts
+    "postStartCommand": "boinc-dev start",
+    "customizations": {
+        "vscode": {
+            "extensions": [
+                "ms-vscode.cpptools",
+                "bmewburn.vscode-intelephense-client"
+            ]
+        }
+    }
+}
