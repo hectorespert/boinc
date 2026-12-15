@@ -32,6 +32,7 @@
   <ItemGroup>
     <ClCompile Include="..\client\acct_mgr.cpp" />
     <ClCompile Include="..\client\acct_setup.cpp" />
+    <ClCompile Include="..\client\device_attach.cpp" />
     <ClCompile Include="..\client\app.cpp" />
     <ClCompile Include="..\client\app_config.cpp" />
     <ClCompile Include="..\client\app_control.cpp" />
@@ -118,6 +119,7 @@
     <ClInclude Include="..\client\cs_proxy.h" />
     <ClInclude Include="..\client\cs_trickle.h" />
     <ClInclude Include="..\client\current_version.h" />
+    <ClInclude Include="..\client\device_attach.h" />
     <ClInclude Include="..\client\dhrystone.h" />
     <ClInclude Include="..\lib\diagnostics_win.h" />
     <ClInclude Include="..\lib\error_numbers.h" />

@@ -1302,6 +1302,7 @@ bool CLIENT_STATE::poll_slow_events() {
         // for unreferenced files
     POLL_ACTION(gui_http               , gui_http.poll          );
     POLL_ACTION(gui_rpc_http           , gui_rpcs.poll          );
+    POLL_ACTION(device_attach          , device_attach_op.poll  );
     POLL_ACTION(trickle_up_ops,        trickle_up_poll);
         // scan FILE_INFOS and create PERS_FILE_XFERs
         // for PERS_FILE_XFERS that are done, delete them

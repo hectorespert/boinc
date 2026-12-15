@@ -77,6 +77,7 @@ boinc_client_SOURCES = \
     cs_statefile.cpp \
     cs_trickle.cpp \
     current_version.cpp \
+    device_attach.cpp \
     dhrystone.cpp \
     dhrystone2.cpp \
     file_names.cpp \

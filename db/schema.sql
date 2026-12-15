@@ -801,6 +801,27 @@ create table token (
     primary key (token)
 ) engine=InnoDB;
 
+-- pending OAuth 2.0 device authorization requests (RFC 8628)
+create table oauth_device (
+    id                      integer         not null auto_increment,
+    device_code_hash        char(64)        not null,
+    user_code               char(8)         not null,
+    client_id               varchar(64)     not null,
+    scope                   varchar(254)    not null,
+    status                  char(1)         not null default 'P',
+    userid                  integer         not null default 0,
+    ip_addr                 varchar(64)     not null default '',
+    create_time             integer         not null,
+    expire_time             integer         not null,
+    last_poll               integer         not null,
+    poll_interval           integer         not null,
+    primary key (id),
+    unique od_device (device_code_hash),
+    unique od_user_code (user_code),
+    index od_ip (ip_addr),
+    index od_userid (userid)
+) engine=InnoDB;
+
 create table user_deleted (
     userid                  integer         not null,
     public_cross_project_id varchar(254)    not null,

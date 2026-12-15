@@ -173,6 +173,11 @@ if (defined('INVITE_CODES')) {
 	echo "    <invite_code_required/>\n";
 }
 
+// clients can attach with the OAuth device grant (html/inc/device_auth.inc)
+if (defined('DEVICE_AUTH') && DEVICE_AUTH) {
+    echo "    <device_auth/>\n";
+}
+
 echo "    <min_passwd_length>$min_passwd_length</min_passwd_length>\n";
 
 if (sched_stopped()) {

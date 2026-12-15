@@ -1185,6 +1185,41 @@ void PROJECT_ATTACH_REPLY::clear() {
     error_num = 0;
 }
 
+DEVICE_ATTACH_REPLY::DEVICE_ATTACH_REPLY() {
+    clear();
+}
+
+int DEVICE_ATTACH_REPLY::parse(XML_PARSER& xp) {
+    clear();
+    while (!xp.get_tag()) {
+        if (xp.match_tag("/device_attach_reply")) return 0;
+        if (xp.parse_string("state", state)) continue;
+        if (xp.parse_int("error_num", error_num)) continue;
+        if (xp.parse_string("url", url)) continue;
+        if (xp.parse_string("user_code", user_code)) continue;
+        if (xp.parse_string("verification_uri", verification_uri)) continue;
+        if (xp.parse_string("verification_uri_complete", verification_uri_complete)) continue;
+        if (xp.parse_double("expires_in", expires_in)) continue;
+        if (xp.parse_string("error", error)) continue;
+        if (xp.parse_string("master_url", master_url)) continue;
+        if (xp.parse_string("user_name", user_name)) continue;
+    }
+    return ERR_XML_PARSE;
+}
+
+void DEVICE_ATTACH_REPLY::clear() {
+    state.clear();
+    error_num = 0;
+    url.clear();
+    user_code.clear();
+    verification_uri.clear();
+    verification_uri_complete.clear();
+    expires_in = 0;
+    error.clear();
+    master_url.clear();
+    user_name.clear();
+}
+
 PROJECT_INIT_STATUS::PROJECT_INIT_STATUS() {
     clear();
 }
@@ -1759,6 +1794,46 @@ int RPC_CLIENT::project_attach_poll(PROJECT_ATTACH_REPLY& reply) {
         retval = reply.parse(rpc.xp);
     }
     return retval;
+}
+
+int RPC_CLIENT::device_attach(const char* url) {
+    int retval;
+    SET_LOCALE sl;
+    char buf[1024], escaped[768];
+    RPC rpc(this);
+
+    xml_escape(url, escaped, sizeof(escaped));
+    snprintf(buf, sizeof(buf),
+        "<device_attach>\n"
+        "  <url>%s</url>\n"
+        "</device_attach>\n",
+        escaped
+    );
+    retval = rpc.do_rpc(buf);
+    if (retval) return retval;
+    return rpc.parse_reply();
+}
+
+int RPC_CLIENT::device_attach_poll(DEVICE_ATTACH_REPLY& reply) {
+    int retval;
+    SET_LOCALE sl;
+    RPC rpc(this);
+
+    retval = rpc.do_rpc("<device_attach_poll/>\n");
+    if (!retval) {
+        retval = reply.parse(rpc.xp);
+    }
+    return retval;
+}
+
+int RPC_CLIENT::device_attach_cancel() {
+    int retval;
+    SET_LOCALE sl;
+    RPC rpc(this);
+
+    retval = rpc.do_rpc("<device_attach_cancel/>\n");
+    if (retval) return retval;
+    return rpc.parse_reply();
 }
 
 const char* RPC_CLIENT::mode_name(int mode) {

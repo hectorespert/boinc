@@ -812,6 +812,81 @@ void handle_lookup_account_poll(GUI_RPC_CONN& grc) {
     }
 }
 
+// Attach with the OAuth device grant: see device_attach.h
+//
+static void handle_device_attach(GUI_RPC_CONN& grc) {
+    string url;
+    while (!grc.xp.get_tag()) {
+        if (grc.xp.parse_string("url", url)) continue;
+    }
+    if (url.empty()) {
+        grc.mfout.printf("<error>Missing URL</error>\n");
+        return;
+    }
+    int retval = gstate.device_attach_op.start(url.c_str());
+    if (retval) {
+        grc.mfout.printf("<error>%s</error>\n", boincerror(retval));
+        return;
+    }
+    grc.mfout.printf("<success/>\n");
+}
+
+static void xml_escape_string(const string& in, string& out) {
+    char buf[1024];
+    xml_escape(in.c_str(), buf, sizeof(buf));
+    out = buf;
+}
+
+static void handle_device_attach_poll(GUI_RPC_CONN& grc) {
+    DEVICE_ATTACH_OP& op = gstate.device_attach_op;
+    string s;
+    int error_num;
+    switch (op.state) {
+    case DEVICE_ATTACH_DONE: error_num = 0; break;
+    case DEVICE_ATTACH_FAILED: error_num = op.error_num; break;
+    case DEVICE_ATTACH_IDLE: error_num = ERR_NOT_FOUND; break;
+    default: error_num = ERR_IN_PROGRESS;
+    }
+    grc.mfout.printf(
+        "<device_attach_reply>\n"
+        "    <state>%s</state>\n"
+        "    <error_num>%d</error_num>\n",
+        op.state_name(), error_num
+    );
+    xml_escape_string(op.url, s);
+    grc.mfout.printf("    <url>%s</url>\n", s.c_str());
+    if (op.state == DEVICE_ATTACH_WAITING || op.state == DEVICE_ATTACH_POLLING) {
+        xml_escape_string(op.user_code, s);
+        grc.mfout.printf("    <user_code>%s</user_code>\n", s.c_str());
+        xml_escape_string(op.verification_uri, s);
+        grc.mfout.printf("    <verification_uri>%s</verification_uri>\n", s.c_str());
+        xml_escape_string(op.verification_uri_complete, s);
+        grc.mfout.printf(
+            "    <verification_uri_complete>%s</verification_uri_complete>\n",
+            s.c_str()
+        );
+        grc.mfout.printf("    <expires_in>%.0f</expires_in>\n",
+            op.expire_time > gstate.now ? op.expire_time - gstate.now : 0.
+        );
+    }
+    if (op.state == DEVICE_ATTACH_FAILED) {
+        xml_escape_string(op.error, s);
+        grc.mfout.printf("    <error>%s</error>\n", s.c_str());
+    }
+    if (op.state == DEVICE_ATTACH_DONE) {
+        xml_escape_string(op.master_url, s);
+        grc.mfout.printf("    <master_url>%s</master_url>\n", s.c_str());
+        xml_escape_string(op.user_name, s);
+        grc.mfout.printf("    <user_name>%s</user_name>\n", s.c_str());
+    }
+    grc.mfout.printf("</device_attach_reply>\n");
+}
+
+static void handle_device_attach_cancel(GUI_RPC_CONN& grc) {
+    gstate.device_attach_op.cancel();
+    grc.mfout.printf("<success/>\n");
+}
+
 void handle_create_account(GUI_RPC_CONN& grc) {
     ACCOUNT_IN ai;
 
@@ -1852,6 +1927,9 @@ GUI_RPC gui_rpcs[] = {
     GUI_RPC("lookup_account", handle_lookup_account,                true,   true,   false),
     GUI_RPC("lookup_account_poll", handle_lookup_account_poll,      true,   true,   false),
     GUI_RPC("project_attach", handle_project_attach,                true,   true,   false),
+    GUI_RPC("device_attach", handle_device_attach,                  true,   true,   false),
+    GUI_RPC("device_attach_poll", handle_device_attach_poll,        true,   true,   false),
+    GUI_RPC("device_attach_cancel", handle_device_attach_cancel,    true,   true,   false),
     GUI_RPC("project_attach_poll", handle_project_attach_poll,      true,   true,   false),
     GUI_RPC("project_reset", handle_project_reset,                  true,   true,   false),
     GUI_RPC("project_update", handle_project_update,                true,   true,   false),
