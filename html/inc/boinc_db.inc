@@ -831,6 +831,33 @@ class BoincCreditTeam {
     }
 }
 
+// pending OAuth device authorization requests (html/inc/device_auth.inc)
+#[AllowDynamicProperties]
+class BoincDeviceAuth {
+    static function lookup($clause) {
+        $db = BoincDb::get();
+        return $db->lookup('oauth_device', 'BoincDeviceAuth', $clause);
+    }
+    static function count($clause) {
+        $db = BoincDb::get();
+        return $db->count('oauth_device', $clause);
+    }
+    static function insert($clause) {
+        $db = BoincDb::get();
+        $ret = $db->insert('oauth_device', $clause);
+        if (!$ret) return 0;
+        return $db->insert_id();
+    }
+    function update($clause) {
+        $db = BoincDb::get();
+        return $db->update($this, 'oauth_device', $clause);
+    }
+    static function delete_aux($clause) {
+        $db = BoincDb::get();
+        return $db->delete_aux('oauth_device', $clause);
+    }
+}
+
 #[AllowDynamicProperties]
 class BoincToken {
 

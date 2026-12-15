@@ -152,6 +152,12 @@ function project_footer($show_return, $show_date, $prefix) {
 // format: "host:port:weight"
 //define("MEMCACHE_SERVERS", "127.0.0.1:11211:50");
 
+// Let clients attach with the OAuth 2.0 device grant (RFC 8628):
+// the client shows a short code, the user approves it at device.php,
+// and the client gets the account's weak authenticator.
+// See html/inc/device_auth.inc.
+//define('DEVICE_AUTH', true);
+
 //-------------- Ops access control
 
 // Authorize access to administrative pages.
