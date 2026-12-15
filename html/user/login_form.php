@@ -19,6 +19,7 @@
 require_once("../inc/db.inc");
 require_once("../inc/util.inc");
 require_once("../inc/account.inc");
+require_once("../inc/oidc.inc");
 
 check_get_args(array("next_url"));
 
@@ -44,12 +45,21 @@ if ($user) {
 
 page_head(tra("Log in to ".PROJECT));
 
-if (0) {
-echo '
-    <a href="openid_login.php?openid_identifier=https://www.google.com/accounts/o8/id"><img src=img/google-button.png></a>
-    <a href="openid_login.php?openid_identifier=http://yahoo.com"><img src=img/yahoo-button.png></a>
-    <br>
-';
+// OpenID Connect login buttons (proof of concept; see inc/oidc.inc)
+//
+if (oidc_enabled()) {
+    foreach (array_keys(OIDC_PROVIDERS) as $key) {
+        $p = oidc_get_provider($key);
+        if (!$p) continue;
+        show_button(
+            sprintf("oidc_login.php?provider=%s&stay_logged_in=1&next_url=%s",
+                urlencode($key), $next_url
+            ),
+            tra("Log in with %1", htmlspecialchars($p['name']))
+        );
+        echo " ";
+    }
+    echo "<p></p>\n";
 }
 
 login_form($next_url);
