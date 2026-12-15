@@ -1,0 +1,20 @@
+{
+    // Copied to .vscode/launch.json by onCreateCommand in devcontainer.json.
+    // Apache runs a copy of html/ in the project directory; pathMappings
+    // map those files back to the sources in this checkout.
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Listen for Xdebug (BOINC web)",
+            "type": "php",
+            "request": "launch",
+            "port": 9003,
+            "pathMappings": {
+                "/home/boincadm/projects/boincdev/html/inc": "${workspaceFolder}/html/inc",
+                "/home/boincadm/projects/boincdev/html/user": "${workspaceFolder}/html/user",
+                "/home/boincadm/projects/boincdev/html/ops": "${workspaceFolder}/html/ops",
+                "/home/boincadm/projects/boincdev/html/project": "${workspaceFolder}/html/project.sample"
+            }
+        }
+    ]
+}

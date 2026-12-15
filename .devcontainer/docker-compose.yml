@@ -1,0 +1,40 @@
+# Services for the BOINC server development container.
+# The web site is published on http://localhost:8080/boincdev/
+name: boinc-dev
+
+services:
+  db:
+    image: mariadb:10.11
+    environment:
+      MARIADB_ROOT_PASSWORD: boinc
+    volumes:
+      - db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  boinc:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    # bin/start only runs the daemons whose <host> in config.xml is this hostname
+    hostname: boinc-server
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      BOINC_SRC: /workspaces/boinc
+      BOINC_PROJECT: boincdev
+      BOINC_PROJECT_ROOT: /home/boincadm/projects/boincdev
+      BOINC_URL_BASE: http://localhost:8080/
+    volumes:
+      - ..:/workspaces/boinc:cached
+      - projects:/home/boincadm/projects
+    ports:
+      - "127.0.0.1:8080:80"
+
+volumes:
+  db:
+  projects:
