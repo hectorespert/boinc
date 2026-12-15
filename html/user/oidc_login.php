@@ -17,13 +17,14 @@
 // along with BOINC.  If not, see <http://www.gnu.org/licenses/>.
 
 // PROOF OF CONCEPT: start an OpenID Connect login.
-// URL: oidc_login.php?provider=<key>[&next_url=...][&stay_logged_in=1]
+// URL: oidc_login.php?provider=<key>[&next_url=...][&stay_logged_in=1][&teamid=N]
+// teamid: if a new account is created, pre-enroll it in this team
 // See html/inc/oidc.inc for configuration.
 
 require_once("../inc/util.inc");
 require_once("../inc/oidc.inc");
 
-check_get_args(array("provider", "next_url", "stay_logged_in"));
+check_get_args(array("provider", "next_url", "stay_logged_in", "teamid"));
 
 $provider = oidc_get_provider(get_str("provider", true));
 if (!$provider) {
@@ -35,7 +36,7 @@ if (!$next_url) $next_url = HOME_PAGE;
 $perm = get_str("stay_logged_in", true) ? true : false;
 
 try {
-    $url = oidc_begin_login($provider, $next_url, $perm);
+    $url = oidc_begin_login($provider, $next_url, $perm, get_int("teamid", true));
 } catch (Exception $e) {
     error_log("OIDC begin (".$provider['key']."): ".$e->getMessage());
     error_page(tra("Can't contact %1. Please try again later.", $provider['name']));

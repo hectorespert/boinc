@@ -47,16 +47,26 @@ try {
     error_page(tra("Login failed."));
 }
 
-list($user, $err) = oidc_lookup_or_create_user($provider, $claims);
-if (!$user) {
-    error_page($err);
-}
-
+list($result, $x) = oidc_find_user($provider, $claims);
 $next_url = sanitize_local_url($st['u']);
 if (!$next_url) $next_url = HOME_PAGE;
-send_cookie('init', "1", true);
-send_cookie('via_web', "1", true);
-// sets the auth cookie, or redirects to terms-of-use if needed
-$next_url = intercept_login($user, $st['perm'] ? true : false, $next_url);
-Header("Location: ".url_base().$next_url);
+
+switch ($result) {
+case 'user':
+    send_cookie('init', "1", true);
+    send_cookie('via_web', "1", true);
+    // sets the auth cookie, or redirects to terms-of-use if needed
+    $next_url = intercept_login($x, $st['perm'] ? true : false, $next_url);
+    Header("Location: ".url_base().$next_url);
+    break;
+case 'register':
+    // new account: finish in a form (terms of use, invite code, etc.)
+    send_cookie(OIDC_PENDING_COOKIE, $x->pending_token, false);
+    $args = "next_url=".urlencode($next_url);
+    if (!empty($st['team'])) $args .= "&teamid=".(int)$st['team'];
+    Header("Location: ".rtrim(secure_url_base(), "/")."/oidc_register.php?$args");
+    break;
+default:
+    error_page($x);
+}
 ?>

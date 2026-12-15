@@ -38,9 +38,8 @@
 // The redirect URI to register at the provider is
 //     <secure URL base>/oidc_callback.php
 //
-// Account matching (PoC limitation): a BOINC account is matched
-// by email address, and only if the provider says the email is verified.
-// A production version should store (issuer, sub) in its own table.
+// Accounts are linked to OIDC identities (issuer, sub) in the
+// user_oidc table; see "mapping to BOINC accounts" below.
 
 require_once("../inc/util_basic.inc");
 
@@ -150,7 +149,7 @@ function oidc_discover($provider) {
 // Returns the URL of the provider's authorization endpoint,
 // and sets a short-lived cookie with state, nonce and PKCE verifier.
 //
-function oidc_begin_login($provider, $next_url, $perm) {
+function oidc_begin_login($provider, $next_url, $perm, $teamid=0) {
     $disc = oidc_discover($provider);
     $state = oidc_random();
     $nonce = oidc_random();
@@ -164,6 +163,7 @@ function oidc_begin_login($provider, $next_url, $perm) {
         'v' => $verifier,
         'u' => $next_url,
         'perm' => $perm ? 1 : 0,
+        'team' => (int)$teamid,
         't' => time(),
     ];
     // httponly + SameSite=Lax: the cookie is sent back on the top-level
@@ -335,56 +335,163 @@ function oidc_verify_id_token($jwt, $jwks, $issuer, $client_id, $nonce, $now=nul
 
 ////////////// mapping to BOINC accounts ////////////////
 
-// Find or create the BOINC user for the verified claims.
-// Returns [$user, $error_message].
-//
-function oidc_lookup_or_create_user($provider, $claims) {
-    $email = strtolower(trim($claims['email'] ?? ''));
-    $verified = $claims['email_verified'] ?? false;
+// An OIDC identity (issuer, sub) is linked to a BOINC account
+// in the user_oidc table.
+// On login:
+// - if the identity is linked, log in as that user
+// - else if the provider gives a verified email address
+//   that belongs to an account, link the identity to it
+//   (phase 2: ask the user to confirm first)
+// - else, if account creation is allowed, the identity is stored as
+//   pending (userid=0) and the user is sent to oidc_register.php,
+//   which applies the same rules as the normal new-account form
+//   (terms of use, invitation codes, team, reCAPTCHA, ...)
+
+define('OIDC_PENDING_COOKIE', 'oidc_pending');
+define('OIDC_PENDING_TTL', 1800);
+
+function oidc_email_verified($claims) {
+    $v = $claims['email_verified'] ?? false;
     // some providers send "true" as a string
-    $verified = ($verified === true || $verified === 'true');
-    if (!$email || !$verified) {
-        return [null, tra("Your %1 account has no verified email address.", $provider['name'])];
+    return $v === true || $v === 'true';
+}
+
+function oidc_account_creation_allowed($provider) {
+    return $provider['allow_create']
+        && !project_config_bool("disable_account_creation")
+        && !project_config_bool("no_web_account_creation");
+}
+
+function oidc_link_identity($user, $claims, $ident=null) {
+    $email = BoincDb::escape_string(strtolower($claims['email'] ?? ''));
+    $name = BoincDb::escape_string($claims['name'] ?? '');
+    if ($ident) {
+        return $ident->update(
+            "userid=$user->id, pending_token='', email_addr='$email', name='$name'"
+        );
     }
-    if (!is_valid_email_syntax($email)) {
-        return [null, tra("Invalid email address")];
+    $iss = BoincDb::escape_string($claims['iss']);
+    $sub = BoincDb::escape_string($claims['sub']);
+    $now = time();
+    return BoincUserOidc::insert(
+        "(userid, issuer, sub, email_addr, name, create_time, pending_token)
+        values ($user->id, '$iss', '$sub', '$email', '$name', $now, '')"
+    );
+}
+
+function oidc_user_disabled($user) {
+    return substr($user->authenticator, 0, 1) == 'x';
+}
+
+// Returns one of:
+//   ['user', $user]       log in as $user
+//   ['register', $ident]  new account: pending identity was stored
+//   ['error', $message]
+//
+function oidc_find_user($provider, $claims) {
+    $ident = BoincUserOidc::lookup_identity($claims['iss'], $claims['sub']);
+    if ($ident && $ident->userid) {
+        $user = BoincUser::lookup_id($ident->userid);
+        if ($user) {
+            if (oidc_user_disabled($user)) {
+                return ['error', tra("This account has been administratively disabled.")];
+            }
+            return ['user', $user];
+        }
+        // the account was deleted; forget the link
+        BoincUserOidc::delete_aux("id=$ident->id");
+        $ident = null;
+    }
+
+    $email = strtolower(trim($claims['email'] ?? ''));
+    if (!$email || !oidc_email_verified($claims) || !is_valid_email_syntax($email)) {
+        return ['error', tra("Your %1 account has no verified email address.", $provider['name'])];
     }
 
     $user = BoincUser::lookup_email_addr($email);
     if ($user) {
-        if (substr($user->authenticator, 0, 1) == 'x') {
-            return [null, tra("This account has been administratively disabled.")];
+        if (oidc_user_disabled($user)) {
+            return ['error', tra("This account has been administratively disabled.")];
         }
-        return [$user, null];
+        if (!oidc_link_identity($user, $claims, $ident)) {
+            return ['error', tra("database error, please contact site administrators")];
+        }
+        return ['user', $user];
     }
 
-    if (!$provider['allow_create']
-        || project_config_bool("disable_account_creation")
-        || project_config_bool("no_web_account_creation")
-    ) {
-        return [null, tra("No account with this email address exists, and account creation is disabled.")];
+    if (!oidc_account_creation_allowed($provider)) {
+        return ['error', tra("No account with this email address exists, and account creation is disabled.")];
+    }
+    $ident = oidc_store_pending($claims, $ident);
+    if (!$ident) {
+        return ['error', tra("database error, please contact site administrators")];
+    }
+    return ['register', $ident];
+}
+
+// Store (or refresh) a pending identity, with a new random token.
+// Returns the identity, with ->pending_token set.
+//
+function oidc_store_pending($claims, $ident) {
+    $now = time();
+    // clean up abandoned registrations
+    $old = $now - OIDC_PENDING_TTL;
+    BoincUserOidc::delete_aux("userid=0 and create_time<$old");
+    if ($ident && !BoincUserOidc::lookup("id=$ident->id")) {
+        $ident = null;
     }
 
-    $name = $claims['nickname'] ?? $claims['name'] ?? $claims['given_name'] ?? '';
+    $token = random_string();
+    $email = BoincDb::escape_string(strtolower(trim($claims['email'])));
+    $name = BoincDb::escape_string($claims['name'] ?? '');
+    if ($ident) {
+        $ok = $ident->update(
+            "pending_token='$token', email_addr='$email', name='$name', create_time=$now"
+        );
+        if (!$ok) return null;
+        $id = $ident->id;
+    } else {
+        $iss = BoincDb::escape_string($claims['iss']);
+        $sub = BoincDb::escape_string($claims['sub']);
+        $id = BoincUserOidc::insert(
+            "(userid, issuer, sub, email_addr, name, create_time, pending_token)
+            values (0, '$iss', '$sub', '$email', '$name', $now, '$token')"
+        );
+        if (!$id) return null;
+    }
+    return BoincUserOidc::lookup("id=$id");
+}
+
+// Return the pending identity of this browser, or null
+//
+function oidc_get_pending() {
+    $token = $_COOKIE[OIDC_PENDING_COOKIE] ?? '';
+    if (!is_string($token) || !preg_match('/^[0-9a-f]{32}$/', $token)) {
+        return null;
+    }
+    $old = time() - OIDC_PENDING_TTL;
+    return BoincUserOidc::lookup(
+        "userid=0 and pending_token='$token' and create_time>=$old"
+    );
+}
+
+// Suggested screen name for a new account
+//
+function oidc_suggest_name($ident) {
+    $name = trim($ident->name);
     if (!is_valid_user_name($name, $reason)) {
-        $name = strstr($email, '@', true);
+        $name = strstr($ident->email_addr, '@', true);
     }
-    // UNIQUE_USER_NAME projects: make the name unique
-    if (defined('UNIQUE_USER_NAME') && UNIQUE_USER_NAME) {
+    if (!is_valid_user_name($name, $reason)) {
+        $name = '';
+    }
+    if ($name && UNIQUE_USER_NAME) {
         $base = $name;
         for ($i=2; BoincUser::lookup_name($name); $i++) {
             $name = "$base$i";
         }
     }
-    // password: random; the user can set one later with "forgot password"
-    $passwd_hash = md5(random_string().$email);
-    $user = make_user($email, $name, $passwd_hash, 'International');
-    if (!$user) {
-        return [null, tra("Couldn't create account")];
-    }
-    // the provider verified the address
-    $user->update("email_validated=1");
-    return [$user, null];
+    return $name;
 }
 
 ?>

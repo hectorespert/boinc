@@ -170,11 +170,13 @@ function show_error($str) {
     exit();
 }
 
-// validate POST args and make user.
-// If error show error page and exit.
-// Else return user object
-//
-function validate_post_make_user() {
+// The following functions check the parts of a new-account web form
+// that don't depend on how the user authenticates.
+// They're used by validate_post_make_user() (email/password)
+// and by oidc_register_action.php (OpenID Connect).
+// On error they show an error page and exit.
+
+function check_web_account_creation() {
     if (project_config_bool("disable_account_creation")
         || project_config_bool("no_web_account_creation")
     ) {
@@ -188,9 +190,12 @@ function validate_post_make_user() {
             );
         }
     }
+}
 
-    // Check if consent to terms of use has been given.
-    //
+// Check if consent to terms of use has been given.
+// Return [whether consent was given, consent type ID]
+//
+function check_post_consent() {
     $myconsent = FALSE;
     list($checkct, $ctid) = check_consent_type(CONSENT_TYPE_ENROLL);
     if ($checkct and check_termsofuse()) {
@@ -200,10 +205,14 @@ function validate_post_make_user() {
         }
         $myconsent = TRUE;
     }
+    return [$myconsent, $ctid];
+}
 
-    // see whether the new account should be pre-enrolled in a team,
-    // and initialized with its founder's project prefs
-    //
+// see whether the new account should be pre-enrolled in a team,
+// and initialized with its founder's project prefs.
+// Return [teamid, project prefs]
+//
+function get_post_team() {
     $teamid = post_int("teamid", true);
     if ($teamid) {
         $team = BoincTeam::lookup_id($teamid);
@@ -216,7 +225,12 @@ function validate_post_make_user() {
         $teamid = 0;
         $project_prefs = "";
     }
+    return [$teamid, $project_prefs];
+}
 
+// return the invitation code ('' if not used)
+//
+function check_post_invite_code() {
     $invite_code = '';
     if (defined('INVITE_CODES')) {
         $invite_code = post_str("invite_code");
@@ -227,7 +241,10 @@ function validate_post_make_user() {
             show_error(tra("The invitation code you gave is not valid."));
         }
     }
+    return $invite_code;
+}
 
+function check_post_user_name() {
     $new_name = post_str("new_name");
     if (!is_valid_user_name($new_name, $reason)) {
         show_error($reason);
@@ -249,8 +266,12 @@ function validate_post_make_user() {
             exit;
         }
     }
+    return $new_name;
+}
 
-    $new_email_addr = strtolower(post_str("new_email_addr"));
+// check that an email address can be used for a new account
+//
+function check_new_email_addr($new_email_addr) {
     if (!is_valid_email_syntax($new_email_addr)) {
         show_error(tra("Invalid email address: please enter a valid address of the form name@xxx.yyy"));
     }
@@ -267,6 +288,55 @@ function validate_post_make_user() {
     if ($tmpuser) {
         show_error(tra("There's already an account with that email address."));
     }
+}
+
+// Return [country, postal code]
+//
+function get_post_country_postal_code() {
+    $country = "";
+    if (USER_COUNTRY) {
+        $country = post_str("country", true);
+        if ($country && !is_valid_country($country)) {
+            error_page("bad country");
+        }
+    }
+
+    if (POSTAL_CODE) {
+        $postal_code = sanitize_tags(post_str("postal_code", true));
+    } else {
+        $postal_code = '';
+    }
+    return [$country, $postal_code];
+}
+
+// things to do after a new account has been created via the web
+//
+function finish_new_web_user($user, $myconsent, $ctid, $invite_code) {
+    if ($myconsent) {
+        $rc = consent_to_a_policy($user, $ctid, 1, 0, 'Webreg');
+        if (!$rc) {
+            show_error(tra("database error, please contact site administrators"));
+        }
+    }
+
+    if (defined('INVITE_CODES')) {
+        error_log("Account '$user->email_addr' created using invitation code '$invite_code'");
+    }
+}
+
+// validate POST args and make user.
+// If error show error page and exit.
+// Else return user object
+//
+function validate_post_make_user() {
+    check_web_account_creation();
+    list($myconsent, $ctid) = check_post_consent();
+    list($teamid, $project_prefs) = get_post_team();
+    $invite_code = check_post_invite_code();
+    $new_name = check_post_user_name();
+
+    $new_email_addr = strtolower(post_str("new_email_addr"));
+    check_new_email_addr($new_email_addr);
 
     $passwd = post_str("passwd");
 
@@ -285,19 +355,7 @@ function validate_post_make_user() {
 
     $passwd_hash = md5($passwd.$new_email_addr);
 
-    $country = "";
-    if (USER_COUNTRY) {
-        $country = post_str("country", true);
-        if ($country && !is_valid_country($country)) {
-            error_page("bad country");
-        }
-    }
-
-    if (POSTAL_CODE) {
-        $postal_code = sanitize_tags(post_str("postal_code", true));
-    } else {
-        $postal_code = '';
-    }
+    list($country, $postal_code) = get_post_country_postal_code();
 
     $user = make_user(
         $new_email_addr, $new_name, $passwd_hash,
@@ -309,16 +367,7 @@ function validate_post_make_user() {
         );
     }
 
-    if ($myconsent) {
-        $rc = consent_to_a_policy($user, $ctid, 1, 0, 'Webreg');
-        if (!$rc) {
-            show_error(tra("database error, please contact site administrators"));
-        }
-    }
-
-    if (defined('INVITE_CODES')) {
-        error_log("Account '$new_email_addr' created using invitation code '$invite_code'");
-    }
+    finish_new_web_user($user, $myconsent, $ctid, $invite_code);
     return $user;
 }
 
@@ -343,6 +392,7 @@ function delete_user($user) {
     BoincBadgeUser::delete("user_id=$user->id");
     BoincFriend::delete_aux("user_src=$user->id or user_dest=$user->id");
     BoincToken::delete_for_user($user->id);
+    BoincUserOidc::delete_aux("userid=$user->id");
     $user->delete();
 }
 ?>

@@ -57,7 +57,11 @@ function toggle_passwd() {
     );
 }
 
-function create_account_form($teamid, $next_url) {
+// If $oidc is given (array with 'email' and 'name' from an
+// OpenID Connect provider), the email address is shown read-only,
+// the screen name is prefilled, and there's no password field.
+//
+function create_account_form($teamid, $next_url, $oidc=null) {
     form_input_hidden('next_url', $next_url);
 
     if ($teamid) {
@@ -81,8 +85,12 @@ function create_account_form($teamid, $next_url) {
             tra("Identifies you on our web site. Use your real name or a nickname."),
             tra("Screen name")
         ),
-        "new_name"
+        "new_name",
+        $oidc ? htmlspecialchars($oidc['name']) : ''
     );
+    if ($oidc) {
+        form_general(tra("Email address"), htmlspecialchars($oidc['email']));
+    } else {
     form_input_text(
         sprintf('<span title="%s">%s</span>',
             tra("Must be a valid address of the form 'name@domain'."),
@@ -102,6 +110,7 @@ function create_account_form($teamid, $next_url) {
         ),
         "passwd", "", "password",'id="passwd"',passwd_visible_checkbox("passwd")
     );
+    }
     if (USER_COUNTRY) {
         form_select(
             sprintf('<span title="%s">%s</span>',
