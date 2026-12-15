@@ -43,7 +43,8 @@ directory (`/home/boincadm/projects/boincdev`).
 
 **PHP (`html/`)**: when a file changes, the `web-sync` process (run by
 supervisord) copies the web files into the project with
-`tools/upgrade --web_only`, so you only need to reload the page.
+`tools/upgrade --web_only` (in about half a second), so you only need to
+reload the page.
 Files that make_project generates or customizes (`index.php`,
 `html/project/`, `schedulers.txt`, `.htaccess`) are not overwritten. Its
 output is in `/var/log/supervisor/web-sync.log`.
