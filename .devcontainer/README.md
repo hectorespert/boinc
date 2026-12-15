@@ -24,34 +24,47 @@ minutes. Then:
 - Scheduler URL: http://localhost:8080/boincdev_cgi/cgi
 
 The project and the database are kept in Docker volumes, so they survive a
-rebuild of the container. `boinc-dev reset-project` creates them again from
-scratch.
+rebuild of the container. To start again from scratch, delete the volumes
+(from the host: `docker compose -f .devcontainer/docker-compose.yml down -v`)
+and rebuild the container.
+
+What happens at each step is in `devcontainer.json`:
+
+- `updateContentCommand` builds the server in-tree, as in CI
+  (`./configure --enable-server --disable-client --disable-manager`).
+- `postCreateCommand` creates the project with `tools/make_project`, if it
+  does not exist yet.
+- `postStartCommand` starts the daemons (`bin/start`) and the cron job.
 
 ## Working on the code
 
-The `boinc-dev` command (in the container) has the common tasks; run
-`boinc-dev help` for the full list.
+The commands below run in the container. `$BOINC_PROJECT_ROOT` is the project
+directory (`/home/boincadm/projects/boincdev`).
 
-**PHP (`html/inc`, `html/user`, `html/ops`)**: changes are copied into the
-project automatically (the `web-sync` process watches the files), so you only
-need to reload the page. Files that make_project generates or customizes
-(`html/project/`, `schedulers.txt`, `.htaccess`) are not overwritten.
-Translations (`.po` files) are not synchronized: run
-`cd ~/projects/boincdev/html/ops && ./update_translations.php` after changing
-them.
+**PHP (`html/`)**: when a file changes, the `web-sync` process (run by
+supervisord) copies the web files into the project with
+`tools/upgrade --web_only`, so you only need to reload the page.
+Files that make_project generates or customizes (`index.php`,
+`html/project/`, `schedulers.txt`, `.htaccess`) are not overwritten. Its
+output is in `/var/log/supervisor/web-sync.log`.
 
-**C++ (`sched`, `db`, `lib`, `tools`, ...)**: run `boinc-dev reload-server` to
-compile, install the programs into the project and restart the daemons.
-`boinc-dev watch-server` does this every time a source file changes.
+**C++ (`sched`, `db`, `lib`, `tools`, ...)**: compile, install the programs
+into the project with `tools/upgrade --server_only` and restart the daemons:
+
+    make -j$(nproc) && (cd tools && yes | ./upgrade --server_only $BOINC_PROJECT_ROOT) \
+        && (cd $BOINC_PROJECT_ROOT && bin/start)
+
 The scheduler and the file upload handler are CGI programs, so the next
 request uses the new binary.
 
-**Logs**: `boinc-dev logs` follows the daemon logs and the Apache error log.
+**Logs**:
+
+    tail -F $BOINC_PROJECT_ROOT/log_*/*.log /var/log/apache2/error.log
 
 ## Debugging PHP with Xdebug
 
 Xdebug is installed and the VS Code extension `xdebug.php-debug` is added to
-the container. `boinc-dev setup` creates `.vscode/launch.json` from
+the container. `onCreateCommand` creates `.vscode/launch.json` from
 `.devcontainer/vscode-launch.json` if it does not exist (`.vscode/` is in
 `.gitignore`).
 
@@ -77,7 +90,6 @@ cron tasks don't stop at breakpoints:
   --disable-client --disable-manager`). If the checkout already has a
   `Makefile` from a different configuration, run `make distclean` first.
 - On macOS, compiling on the shared folder is slower than on Linux.
-  PHP changes are picked up immediately.
 - Port 8080 is fixed because the project's URL is stored in its configuration.
   To use another port, change it in `docker-compose.yml` (both `ports` and
-  `BOINC_URL_BASE`) and run `boinc-dev reset-project`.
+  `BOINC_URL_BASE`), delete the volumes and rebuild the container.

@@ -1,5 +1,5 @@
 {
-    // Copied to .vscode/launch.json by "boinc-dev setup" (.devcontainer/vscode-launch.json).
+    // Copied to .vscode/launch.json by onCreateCommand in devcontainer.json.
     // Apache runs a copy of html/ in the project directory; pathMappings
     // map those files back to the sources in this checkout.
     "version": "0.2.0",

@@ -27,9 +27,8 @@ services:
     environment:
       BOINC_SRC: /workspaces/boinc
       BOINC_PROJECT: boincdev
+      BOINC_PROJECT_ROOT: /home/boincadm/projects/boincdev
       BOINC_URL_BASE: http://localhost:8080/
-      BOINC_DB_HOST: db
-      BOINC_DB_PASSWD: boinc
     volumes:
       - ..:/workspaces/boinc:cached
       - projects:/home/boincadm/projects

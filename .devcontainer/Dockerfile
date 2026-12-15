@@ -40,7 +40,6 @@ RUN apt-get update \
         python3 \
         python3-mysqldb \
         python3-setuptools \
-        rsync \
         sudo \
         supervisor \
         vim-tiny \
@@ -67,7 +66,6 @@ COPY xdebug-cli.ini /etc/php/8.3/cli/conf.d/99-boinc-xdebug.ini
 RUN a2enmod cgi && a2enconf boinc
 
 COPY supervisord.conf /etc/supervisor/conf.d/boinc.conf
-COPY boinc-dev /usr/local/bin/boinc-dev
 
 ENV USER=boincadm
 

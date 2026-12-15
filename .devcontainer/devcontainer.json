@@ -9,10 +9,14 @@
     // keep supervisord (Apache, cron and the web file sync) as the main process
     "overrideCommand": false,
     "remoteUser": "boincadm",
-    // build the server and create the test project (only on first creation)
-    "postCreateCommand": "boinc-dev setup",
-    // start the project daemons each time the container starts
-    "postStartCommand": "boinc-dev start",
+    // VS Code debug configuration for Xdebug (.vscode/ is in .gitignore)
+    "onCreateCommand": "test -f .vscode/launch.json || install -D -m 644 .devcontainer/vscode-launch.json .vscode/launch.json",
+    // build the server in-tree, as in CI
+    "updateContentCommand": "(test -f Makefile || (./_autosetup && ./configure --enable-server --disable-client --disable-manager)) && make -j$(nproc)",
+    // create the project the first time (it is kept in a volume)
+    "postCreateCommand": "test -f $BOINC_PROJECT_ROOT/config.xml || (cd tools && ./make_project --no_query --drop_db_first --url_base $BOINC_URL_BASE --project_host $(hostname) --project_root $BOINC_PROJECT_ROOT --db_host db --db_user root --db_passwd boinc $BOINC_PROJECT 'BOINC development project' && htpasswd -bc $BOINC_PROJECT_ROOT/html/ops/.htpasswd admin admin && sudo supervisorctl restart apache2)",
+    // start the project daemons and the cron job
+    "postStartCommand": "test ! -f $BOINC_PROJECT_ROOT/config.xml || (cd $BOINC_PROJECT_ROOT && bin/start && crontab $BOINC_PROJECT.cronjob)",
     "customizations": {
         "vscode": {
             "extensions": [
