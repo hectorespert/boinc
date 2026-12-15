@@ -1391,6 +1391,29 @@ function update_12_7_2026() {
     do_query("alter table result add index ind_res_st (server_state, priority DESC, workunitid ASC)");
 }
 
+// OpenID Connect identities (see html/inc/oidc.inc)
+//
+function update_12_15_2026() {
+    do_query("
+create table user_oidc (
+    id                      integer         not null auto_increment,
+    userid                  integer         not null default 0,
+        -- 0 while a new-account registration is pending
+    issuer                  varchar(254)    not null,
+    sub                     varchar(254)    not null,
+    email_addr              varchar(254)    not null default '',
+    name                    varchar(254)    not null default '',
+        -- email and name as given by the provider
+    create_time             integer         not null,
+    pending_token           varchar(64)     not null default '',
+    primary key (id),
+    unique uo_iss_sub (issuer, sub),
+    index uo_userid (userid),
+    index uo_pending (pending_token)
+) engine=InnoDB;
+");
+}
+
 // Updates are done automatically if you use "upgrade".
 //
 // If you need to do updates manually,
@@ -1460,6 +1483,7 @@ $db_updates = [
     [27035, "update_10_29_2026"],
     [27036, "update_11_22_2026"],
     [27037, "update_12_7_2026"],
+    [27038, "update_12_15_2026"],
 ];
 
 ?>

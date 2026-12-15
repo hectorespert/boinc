@@ -831,6 +831,39 @@ class BoincCreditTeam {
     }
 }
 
+// OpenID Connect identity linked to a user (see oidc.inc)
+//
+#[AllowDynamicProperties]
+class BoincUserOidc {
+    static function lookup($clause) {
+        $db = BoincDb::get();
+        return $db->lookup('user_oidc', 'BoincUserOidc', $clause);
+    }
+    static function lookup_identity($issuer, $sub) {
+        $issuer = BoincDb::escape_string($issuer);
+        $sub = BoincDb::escape_string($sub);
+        return self::lookup("issuer='$issuer' and sub='$sub'");
+    }
+    static function enum($where_clause) {
+        $db = BoincDb::get();
+        return $db->enum('user_oidc', 'BoincUserOidc', $where_clause);
+    }
+    static function insert($clause) {
+        $db = BoincDb::get();
+        $ret = $db->insert('user_oidc', $clause);
+        if (!$ret) return 0;
+        return $db->insert_id();
+    }
+    function update($clause) {
+        $db = BoincDb::get();
+        return $db->update($this, 'user_oidc', $clause);
+    }
+    static function delete_aux($clause) {
+        $db = BoincDb::get();
+        return $db->delete_aux('user_oidc', $clause);
+    }
+}
+
 #[AllowDynamicProperties]
 class BoincToken {
 

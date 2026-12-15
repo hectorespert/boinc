@@ -801,6 +801,25 @@ create table token (
     primary key (token)
 ) engine=InnoDB;
 
+-- OpenID Connect identities linked to BOINC accounts
+--
+create table user_oidc (
+    id                      integer         not null auto_increment,
+    userid                  integer         not null default 0,
+        -- 0 while a new-account registration is pending
+    issuer                  varchar(254)    not null,
+    sub                     varchar(254)    not null,
+    email_addr              varchar(254)    not null default '',
+    name                    varchar(254)    not null default '',
+        -- email and name as given by the provider
+    create_time             integer         not null,
+    pending_token           varchar(64)     not null default '',
+    primary key (id),
+    unique uo_iss_sub (issuer, sub),
+    index uo_userid (userid),
+    index uo_pending (pending_token)
+) engine=InnoDB;
+
 create table user_deleted (
     userid                  integer         not null,
     public_cross_project_id varchar(254)    not null,

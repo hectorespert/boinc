@@ -152,6 +152,18 @@ function project_footer($show_return, $show_date, $prefix) {
 // format: "host:port:weight"
 //define("MEMCACHE_SERVERS", "127.0.0.1:11211:50");
 
+// Login with OpenID Connect providers (proof of concept, see inc/oidc.inc).
+// Register <secure URL base>/oidc_callback.php as redirect URI.
+//
+//define('OIDC_PROVIDERS', [
+//    'google' => [
+//        'name' => 'Google',
+//        'issuer' => 'https://accounts.google.com',
+//        'client_id' => 'REPLACE.apps.googleusercontent.com',
+//        'client_secret' => 'REPLACE',
+//    ],
+//]);
+
 //-------------- Ops access control
 
 // Authorize access to administrative pages.
