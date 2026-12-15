@@ -169,8 +169,10 @@ function device_start($client_id, $scope, $ip_addr) {
     $ip = BoincDb::escape_string($ip_addr);
     $n = BoincDeviceAuth::count("ip_addr='$ip' and status='".DEVICE_STATUS_PENDING."'");
     if ($n >= DEVICE_MAX_PENDING_PER_IP) {
-        return [429, ['error' => 'slow_down',
-            'error_description' => 'too many pending requests']];
+        // (slow_down is defined only for the token endpoint)
+        header('Retry-After: 60');
+        return [429, ['error' => 'invalid_request',
+            'error_description' => 'too many pending requests from this address']];
     }
 
     $device_code = bin2hex(random_bytes(32));
@@ -210,6 +212,25 @@ function device_start($client_id, $scope, $ip_addr) {
         'expires_in' => DEVICE_CODE_TTL,
         'interval' => $interval,
     ]];
+}
+
+// ---------- authorization server metadata (RFC 8414) ----------
+
+function device_metadata() {
+    $base = secure_url_base();
+    $scopes = [];
+    foreach (device_auth_clients() as $c) {
+        $scopes = array_merge($scopes, $c['scopes']);
+    }
+    return [
+        'issuer' => rtrim(master_url(), '/'),
+        'device_authorization_endpoint' => $base."device_authorization.php",
+        'token_endpoint' => $base."oauth_token.php",
+        'grant_types_supported' => [DEVICE_GRANT_TYPE],
+        'response_types_supported' => [],
+        'token_endpoint_auth_methods_supported' => ['none'],
+        'scopes_supported' => array_values(array_unique($scopes)),
+    ];
 }
 
 // ---------- step 3: user approves or denies (device.php) ----------
