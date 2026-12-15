@@ -41,6 +41,7 @@ using std::vector;
 #include "app.h"
 #include "client_types.h"
 #include "current_version.h"
+#include "device_attach.h"
 #include "file_xfer.h"
 #include "file_names.h"
 #include "gui_rpc_server.h"
@@ -93,6 +94,7 @@ struct CLIENT_STATE {
     GET_PROJECT_LIST_OP get_project_list_op;
     ACCT_MGR_OP acct_mgr_op;
     LOOKUP_LOGIN_TOKEN_OP lookup_login_token_op;
+    DEVICE_ATTACH_OP device_attach_op;
 
     CLIENT_TIME_STATS time_stats;
     GLOBAL_PREFS global_prefs;

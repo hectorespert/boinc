@@ -484,6 +484,31 @@ struct PROJECT_ATTACH_REPLY {
     void clear();
 };
 
+// state of an attach with the OAuth device grant (device_attach RPCs)
+//
+struct DEVICE_ATTACH_REPLY {
+    std::string state;
+        // starting, waiting, done, failed, idle
+    int error_num;
+        // ERR_IN_PROGRESS while starting/waiting, 0 when done
+    std::string url;
+    std::string user_code;
+        // show this, and verification_uri, to the user
+    std::string verification_uri;
+    std::string verification_uri_complete;
+    double expires_in;
+    std::string error;
+        // if failed: e.g. access_denied, expired_token
+    std::string master_url;
+    std::string user_name;
+        // if done
+
+    DEVICE_ATTACH_REPLY();
+
+    int parse(XML_PARSER&);
+    void clear();
+};
+
 struct ACCT_MGR_RPC_REPLY {
     int error_num;
     std::vector<std::string>messages;
@@ -714,6 +739,11 @@ struct RPC_CLIENT {
     );
     int project_attach_from_file();
     int project_attach_poll(PROJECT_ATTACH_REPLY&);
+    int device_attach(const char* url);
+        // start attaching with a code (OAuth device grant)
+        // url: the project's web_rpc_url_base (or master URL)
+    int device_attach_poll(DEVICE_ATTACH_REPLY&);
+    int device_attach_cancel();
     int acct_mgr_rpc(
         const char* url, const char* name, const char* passwd,
         bool use_config_file=false

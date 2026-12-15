@@ -92,6 +92,8 @@ public:
     char outfile[256];
         // if specified, it's written to this file w/ optional offset
         // otherwise it's written to a temp file
+    char content_type[64];
+        // Content-type of a POST; empty means text/xml
     // if type POST2, copy output to req1 buffer
     int req1_len;
         // with this limit
@@ -156,7 +158,8 @@ public:
         bool del_old_file, double offset, double size
     );
     int init_post(
-        PROJECT*, const char* url, const char* infile, const char* outfile
+        PROJECT*, const char* url, const char* infile, const char* outfile,
+        const char* content_type=NULL
     );
     int init_post2(
         PROJECT*,

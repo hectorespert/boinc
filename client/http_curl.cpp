@@ -222,6 +222,7 @@ void HTTP_OP::reset() {
     req1_len = 0;
     safe_strcpy(infile, "");
     safe_strcpy(outfile, "");
+    safe_strcpy(content_type, "");
     safe_strcpy(error_msg, "");
     CurlResult = CURLE_OK;
     bTempOutfile = true;
@@ -297,7 +298,8 @@ int HTTP_OP::init_get(
 // This is used for scheduler requests and account mgr RPCs.
 //
 int HTTP_OP::init_post(
-    PROJECT* p, const char* url, const char* in, const char* out
+    PROJECT* p, const char* url, const char* in, const char* out,
+    const char* ctype
 ) {
     int retval;
     double size;
@@ -311,6 +313,7 @@ int HTTP_OP::init_post(
         content_length = (int)size;
     }
     HTTP_OP::init(p);
+    if (ctype) safe_strcpy(content_type, ctype);
     http_op_type = HTTP_OP_POST;
     http_op_state = HTTP_STATE_CONNECTING;
     if (log_flags.http_debug) {
@@ -561,10 +564,15 @@ int HTTP_OP::libcurl_exec(
         pcurlList = curl_slist_append(pcurlList, buf);
     }
 
-    // if this is a post, set content type (always text/xml)
+    // if this is a post, set content type (text/xml unless specified)
     //
     if (is_post) {
-        pcurlList = curl_slist_append(pcurlList, "Content-type: text/xml");
+        if (strlen(content_type)) {
+            snprintf(buf, sizeof(buf), "Content-type: %s", content_type);
+            pcurlList = curl_slist_append(pcurlList, buf);
+        } else {
+            pcurlList = curl_slist_append(pcurlList, "Content-type: text/xml");
+        }
     }
 
     // set up an output file for the reply

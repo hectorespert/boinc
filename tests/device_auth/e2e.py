@@ -103,6 +103,17 @@ bob = make_user("bob@example.org", "Bob")
 r = requests.get(BASE + "get_project_config.php")
 check("get_project_config.php advertises <device_auth/>", "<device_auth/>" in r.text)
 
+# 1b. RFC 8414 metadata
+r = requests.get(BASE + "oauth_metadata.php")
+m = r.json() if r.status_code == 200 else {}
+check("metadata: endpoints, grant type, public clients",
+      m.get("issuer") == BASE.rstrip("/")
+      and m.get("device_authorization_endpoint") == BASE + "device_authorization.php"
+      and m.get("token_endpoint") == BASE + "oauth_token.php"
+      and m.get("grant_types_supported") == [GRANT]
+      and m.get("token_endpoint_auth_methods_supported") == ["none"]
+      and m.get("scopes_supported") == ["attach"], r.text)
+
 # 2. request validation
 r = requests.get(BASE + "device_authorization.php")
 check("GET is refused with 405", r.status_code == 405 and err(r) == "invalid_request", r.status_code)
@@ -217,6 +228,9 @@ sql("update user set authenticator=substring(authenticator, 2) where id=%s" % bo
 sql("delete from oauth_device")
 codes = [start().status_code for _ in range(6)]
 check("max pending per IP (5), then 429", codes == [200] * 5 + [429], codes)
+r = start()
+check("429 says invalid_request (not slow_down) with Retry-After",
+      err(r) == "invalid_request" and r.headers.get("Retry-After") == "60", r.text)
 sql("delete from oauth_device")
 
 # 8. the demo client script, against this server
@@ -244,13 +258,99 @@ out = subprocess.run(["php", "-r", 'chdir("html/user"); require_once("../inc/boi
 check("delete_user removes device requests",
       sql("select count(*) from oauth_device where userid=%s" % bob["id"]) == [["0"]], out.stdout + out.stderr)
 
+# 11. the real BOINC client: boinccmd --project_attach_device
+CLIENTDIR = os.environ.get("CLIENTDIR", "")
+CLIENTDATA = os.environ["CLIENTDATA"]
+client = None
+have_client = all(os.access(os.path.join(CLIENTDIR, x), os.X_OK) for x in ("boinc", "boinccmd"))
+RPC_PORT = "31477"
+
+
+def boinccmd_attach(url, approver=None, action="approve"):
+    """run boinccmd --project_attach_device; approve or deny the code it shows.
+    Returns (exit code, output)."""
+    p = subprocess.Popen([CLIENTDIR + "/boinccmd", "--host", "localhost:" + RPC_PORT,
+                          "--passwd", "testpw", "--project_attach_device", url],
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    lines = []
+    if approver:
+        for line in p.stdout:
+            lines.append(line)
+            m = re.search(r"^\s+([A-Z]{4}-[A-Z]{4})$", line)
+            if m:
+                approve(browser(approver), m.group(1), action=action)
+                break
+    try:
+        out, _ = p.communicate(timeout=60)
+    except subprocess.TimeoutExpired:
+        p.kill()
+        out, _ = p.communicate()
+    return p.returncode, "".join(lines) + out
+
+
+if not have_client:
+    print("SKIP  BOINC client tests: no client/boinc + client/boinccmd in %s" % CLIENTDIR)
+else:
+    os.makedirs(CLIENTDATA)
+    open(CLIENTDATA + "/gui_rpc_auth.cfg", "w").write("testpw")
+    client = subprocess.Popen(
+        [CLIENTDIR + "/boinc", "--dir", CLIENTDATA, "--gui_rpc_port", RPC_PORT,
+         "--allow_multiple_clients", "--no_gpus", "--skip_cpu_benchmarks", "--redirectio"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    open(os.environ["CLIENTPID"], "w").write(str(client.pid))
+    for _ in range(100):
+        r = subprocess.run([CLIENTDIR + "/boinccmd", "--host", "localhost:" + RPC_PORT,
+                            "--passwd", "testpw", "--client_version"], capture_output=True, text=True)
+        if r.returncode == 0:
+            break
+        time.sleep(0.2)
+    check("client: started", r.returncode == 0, r.stdout + r.stderr)
+
+    rc, out = boinccmd_attach(BASE, alice, "deny")
+    check("client: denied code -> not attached", rc != 0 and "Not attached: access_denied" in out, out)
+
+    rc, out = boinccmd_attach(BASE, alice)
+    check("client: boinccmd shows the code and the URL",
+          "device.php" in out and re.search(r"[A-Z]{4}-[A-Z]{4}", out), out)
+    check("client: attached after approval",
+          rc == 0 and "Attached to %s as Alice" % BASE in out, out)
+    acct = CLIENTDATA + "/account_127.0.0.1_8080.xml"
+    content = open(acct).read() if os.path.exists(acct) else ""
+    check("client: account file has the weak key, not the account key",
+          "<authenticator>%s</authenticator>" % weak_auth(alice) in content and alice["auth"] not in content,
+          content)
+    st = open(CLIENTDATA + "/client_state.xml").read() if os.path.exists(CLIENTDATA + "/client_state.xml") else ""
+    req_left = [f for f in os.listdir(CLIENTDATA) if f.startswith("device_attach")]
+    check("client: no request/reply files left (device code is secret)", not req_left, req_left)
+    msgs = subprocess.run([CLIENTDIR + "/boinccmd", "--host", "localhost:" + RPC_PORT, "--passwd", "testpw",
+                           "--get_messages"], capture_output=True, text=True).stdout
+    check("client: device code never in the event log",
+          "device_code" not in msgs and "enter the code" in msgs, msgs[-2000:])
+
+    rc, out = boinccmd_attach(BASE, alice)
+    check("client: second attach to the same project is refused",
+          rc != 0 and "already attached" in out, out)
+
+    rc, out = boinccmd_attach("http://127.0.0.1:1/")
+    check("client: unreachable project -> error", rc != 0 and "Not attached" in out, out)
+
 # 10. feature off
 start_web({"TEST_DEVICE_OFF": "1"})
 check("off: not advertised", "<device_auth/>" not in requests.get(BASE + "get_project_config.php").text)
 r = start()
 check("off: device_authorization.php 404", r.status_code == 404)
+check("off: metadata 404", requests.get(BASE + "oauth_metadata.php").status_code == 404)
 r = browser(alice).get(BASE + "device.php")
 check("off: device.php says not enabled", "not enabled" in r.text)
+if have_client:
+    subprocess.run([CLIENTDIR + "/boinccmd", "--host", "localhost:" + RPC_PORT, "--passwd", "testpw",
+                    "--project", BASE, "detach"], capture_output=True)
+    time.sleep(1)
+    rc, out = boinccmd_attach(BASE)
+    check("client: project without <device_auth/> -> clear error",
+          rc != 0 and "doesn't support attaching with a code" in out, out)
+    client.terminate()
+    client.wait()
 
 web.terminate()
 log = open(PROJECT + "/web.log").read()

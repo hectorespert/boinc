@@ -3,6 +3,10 @@
 # with a real BOINC web tree, a MySQL/MariaDB database
 # and PHP's built-in web server.
 #
+# If a built BOINC client is found ($CLIENTDIR, default client/ of this tree:
+# client/boinc and client/boinccmd), it is attached with
+# "boinccmd --project_attach_device" too.
+#
 # Needs: php-cli (mysqli, xml, mbstring), python3 + requests,
 # and a running MySQL/MariaDB where "$MYSQL" can create databases
 # and $DBUSER/$DBPASS can use database $DB.
@@ -46,8 +50,9 @@ cat > "$P/config.xml" <<XML
 </config></boinc>
 XML
 
-trap 'kill $(cat "$TMP/web.pid" 2>/dev/null) 2>/dev/null; [ -n "$KEEP_TMP" ] || rm -rf "$TMP"' EXIT
+trap 'kill $(cat "$TMP/web.pid" "$TMP/client.pid" 2>/dev/null) 2>/dev/null; [ -n "$KEEP_TMP" ] || rm -rf "$TMP"' EXIT
 
 NO_PROXY=127.0.0.1 no_proxy=127.0.0.1 \
     MYSQL="$MYSQL" DB="$DB" PROJECT="$P" WEBPID="$TMP/web.pid" TESTDIR="$DIR" \
+    CLIENTDIR="${CLIENTDIR:-$SRC/client}" CLIENTDATA="$TMP/client" CLIENTPID="$TMP/client.pid" \
     python3 "$DIR/e2e.py"

@@ -94,6 +94,8 @@ Commands:\n\
  --project URL op                   project operation\n\
    op = reset | detach | update | suspend | resume | nomorework | allowmorework | detach_when_done | dont_detach_when_done\n\
  --project_attach URL auth          attach to project\n\
+ --project_attach_device URL        attach to project by approving a code\n\
+                                    in a browser (if the project supports it)\n\
  --quit                             tell client to exit\n\
  --quit_acct_mgr                    same as --acct_mgr detach\n\
  --read_cc_config\n\
@@ -583,6 +585,44 @@ int main(int argc, char** argv) {
         char* auth = next_arg(argc, argv, i);
         retval = rpc.project_attach(url, auth, "", "");
         show_alerts(rpc);
+    } else if (!strcmp(cmd, "--project_attach_device")) {
+        // OAuth device grant: the client gets a code, the user approves it
+        // on the project's web site, the client attaches by itself
+        char* url = next_arg(argc, argv, i);
+        retval = rpc.device_attach(url);
+        if (!retval) {
+            DEVICE_ATTACH_REPLY dar;
+            std::string shown;
+            while (1) {
+                retval = rpc.device_attach_poll(dar);
+                if (retval) break;
+                if (!dar.user_code.empty() && dar.user_code != shown) {
+                    printf("To attach to %s, open\n\n    %s\n\nand enter the code\n\n    %s\n\n",
+                        dar.url.c_str(), dar.verification_uri.c_str(), dar.user_code.c_str()
+                    );
+                    if (!dar.verification_uri_complete.empty()) {
+                        printf("(or open %s)\n\n", dar.verification_uri_complete.c_str());
+                    }
+                    printf("Waiting for approval; the code expires in %.0f minutes.\n",
+                        dar.expires_in/60
+                    );
+                    fflush(stdout);
+                    shown = dar.user_code;
+                }
+                if (dar.error_num != ERR_IN_PROGRESS) break;
+                boinc_sleep(1);
+            }
+            if (!retval) {
+                if (dar.error_num) {
+                    printf("Not attached: %s\n", dar.error.c_str());
+                    retval = dar.error_num;
+                } else {
+                    printf("Attached to %s as %s\n",
+                        dar.master_url.c_str(), dar.user_name.c_str()
+                    );
+                }
+            }
+        }
     } else if (!strcmp(cmd, "--file_transfer")) {
         FILE_TRANSFER ft;
 

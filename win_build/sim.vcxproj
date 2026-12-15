@@ -26,6 +26,7 @@
   <ItemGroup>
     <ClCompile Include="..\client\acct_mgr.cpp" />
     <ClCompile Include="..\client\acct_setup.cpp" />
+    <ClCompile Include="..\client\device_attach.cpp" />
     <ClCompile Include="..\client\app.cpp" />
     <ClCompile Include="..\client\app_config.cpp" />
     <ClCompile Include="..\client\client_state.cpp" />
