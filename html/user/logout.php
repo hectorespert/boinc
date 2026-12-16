@@ -25,7 +25,7 @@ $user = get_logged_in_user();
 
 if ($user) {
     check_tokens();
-    clear_cookie('auth');
+    boinc_web_logout();
     $g_logged_in_user = null;
     header(sprintf('Location: %s', master_url()));
     page_head("Logged out");

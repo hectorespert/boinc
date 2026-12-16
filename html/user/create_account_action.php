@@ -33,6 +33,6 @@ if ($next_url) {
     send_cookie('init', "1", true);
     send_cookie('via_web', "1", true);
 }
-send_cookie('auth', $user->authenticator, true);
+boinc_web_login($user, true);
 
 ?>

@@ -52,6 +52,9 @@ $result = $user->update(" passwd_hash='$database_passwd_hash' ");
 if (!$result) {
     error_page(tra("We can't update your password due to a database problem. Please try again later."));
 }
+// log out everywhere else: whoever knew the old password
+// may have a session
+web_session_end_all($user->id, true);
 
 page_head(tra("Change password"));
 echo tra("Your password has been changed.");

@@ -28,6 +28,7 @@ require_once("../inc/boinc_db.inc");
 require_once("../inc/translation.inc");
 require_once("../inc/profile.inc");
 require_once("../inc/bootstrap.inc");
+require_once("../inc/session.inc");
 
 define('JQUERY_URL', 'https://code.jquery.com/jquery-3.7.1.slim.min.js');
 
@@ -204,15 +205,7 @@ function get_logged_in_user($must_be_logged_in=true) {
 
     if (web_stopped()) return null;
 
-    $authenticator = null;
-    if (isset($_COOKIE['auth'])) {
-        $authenticator = $_COOKIE['auth'];
-    }
-
-    if ($authenticator) {
-        $authenticator = BoincDb::escape_string($authenticator);
-        $g_logged_in_user = BoincUser::lookup("authenticator='$authenticator'");
-    }
+    $g_logged_in_user = web_session_logged_in_user();
     if ($must_be_logged_in && !$g_logged_in_user) {
         $next_url = '';
         if (array_key_exists('REQUEST_URI', $_SERVER)) {

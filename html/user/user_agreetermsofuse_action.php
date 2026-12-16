@@ -87,7 +87,7 @@ if ($checkct) {
 
 
 // Log-in user
-send_cookie('auth', $authenticator, $perm);
+boinc_web_login($user, $perm);
 clear_cookie('logintoken');
 clear_cookie('tempuserid');
 clear_cookie('tempperm');

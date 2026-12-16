@@ -93,7 +93,7 @@ function intercept_login($user, $perm, $in_next_url = "") {
         $save_url = $in_next_url;
         return "user_agreetermsofuse.php?next_url=$save_url";
     } else {
-        send_cookie('auth', $user->authenticator, $perm);
+        boinc_web_login($user, $perm);
         return $in_next_url;
     }
 }

@@ -32,7 +32,7 @@ check_get_args(array("id", "token"));
 $user = get_logged_in_user(false);
 //Log out to clear all auth tokens
 if ($user) {
-    clear_cookie('auth');
+    boinc_web_logout();
     $g_logged_in_user = null;
 }
 
@@ -58,6 +58,8 @@ if (is_valid_token($userid, $token, TOKEN_TYPE_CHANGE_EMAIL)) {
                 "email_addr=previous_email_addr, previous_email_addr='', email_addr_change_time=0, passwd_hash='$database_passwd_hash', email_validated=0"
             );
             $result = delete_token($userid, $token, TOKEN_TYPE_CHANGE_EMAIL);
+            // the account may have been taken over: end all its sessions
+            web_session_end_all($tmpuser->id);
 	}
     } else {
 	echo tra("Invalid token.");

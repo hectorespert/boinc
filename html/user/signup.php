@@ -116,7 +116,7 @@ function join_action() {
         }
     }
     Header("Location: download_software.php");
-    send_cookie('auth', $user->authenticator, false);
+    boinc_web_login($user, false);
 }
 
 $action = post_str('action', true);

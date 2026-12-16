@@ -832,6 +832,51 @@ class BoincCreditTeam {
 }
 
 #[AllowDynamicProperties]
+class BoincUserSession {
+    static function lookup($clause) {
+        $db = BoincDb::get();
+        return $db->lookup('user_session', 'BoincUserSession', $clause);
+    }
+    // a session that hasn't been idle too long
+    static function lookup_valid($id_hash) {
+        $t = time() - SESSION_IDLE_TTL;
+        return self::lookup("id_hash='$id_hash' and last_activity >= $t");
+    }
+    static function enum($where_clause, $order_clause=null) {
+        $db = BoincDb::get();
+        return $db->enum('user_session', 'BoincUserSession', $where_clause, $order_clause);
+    }
+    static function update_aux($clause) {
+        $db = BoincDb::get();
+        return $db->update_aux('user_session', $clause);
+    }
+    static function delete_aux($clause) {
+        $db = BoincDb::get();
+        return $db->delete_aux('user_session', $clause);
+    }
+}
+
+class BoincUserRemember {
+    static function lookup($clause) {
+        $db = BoincDb::get();
+        return $db->lookup('user_remember', 'BoincUserRemember', $clause);
+    }
+    static function enum($where_clause, $order_clause=null) {
+        $db = BoincDb::get();
+        return $db->enum('user_remember', 'BoincUserRemember', $where_clause, $order_clause);
+    }
+    static function insert($clause) {
+        $db = BoincDb::get();
+        $ret = $db->insert('user_remember', $clause);
+        if (!$ret) return 0;
+        return $db->insert_id();
+    }
+    static function delete_aux($clause) {
+        $db = BoincDb::get();
+        return $db->delete_aux('user_remember', $clause);
+    }
+}
+
 class BoincToken {
 
     static function lookup($clause) {
