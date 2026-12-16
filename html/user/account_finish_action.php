@@ -58,6 +58,6 @@ if (!$retval) {
 
 Header("Location: ".HOME_PAGE);
 
-send_cookie('auth', $auth, true);
+boinc_web_login($user, true);
 send_cookie('init', "1", true);
 ?>

@@ -76,6 +76,7 @@ if (!is_valid_email_syntax($email_addr)) {
             $user->previous_email_addr = $user->email_addr;
             $user->email_addr = $email_addr;
             if ($result) {
+                web_session_end_all($user->id, true);
                 echo tra("The email address of your account is now %1.", $email_addr);
                 if (defined("SHOW_NONVALIDATED_EMAIL_ADDR")) {
                     echo "<p>".tra("Please %1 validate this email address %2.", "<a href=validate_email_addr.php>", "</a>")."\n";

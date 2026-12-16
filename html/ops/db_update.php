@@ -1391,6 +1391,38 @@ function update_12_7_2026() {
     do_query("alter table result add index ind_res_st (server_state, priority DESC, workunitid ASC)");
 }
 
+function update_12_16_2026() {
+    do_query("create table user_session (
+    id_hash                 char(64)        not null,
+    userid                  integer         not null default 0,
+    remember_id             integer         not null default 0,
+    data                    blob            not null,
+    ip_addr                 varchar(64)     not null default '',
+    user_agent              varchar(254)    not null default '',
+    create_time             integer         not null,
+    last_activity           integer         not null,
+    primary key (id_hash),
+    index us_user (userid),
+    index us_activity (last_activity)
+) engine=InnoDB");
+    do_query("create table user_remember (
+    id                      integer         not null auto_increment,
+    series                  char(32)        not null,
+    token_hash              char(64)        not null,
+    prev_token_hash         char(64)        not null default '',
+    prev_valid_until        integer         not null default 0,
+    userid                  integer         not null,
+    ip_addr                 varchar(64)     not null default '',
+    user_agent              varchar(254)    not null default '',
+    create_time             integer         not null,
+    last_used               integer         not null,
+    expire_time             integer         not null,
+    primary key (id),
+    unique (series),
+    index ur_user (userid)
+) engine=InnoDB");
+}
+
 // Updates are done automatically if you use "upgrade".
 //
 // If you need to do updates manually,
@@ -1460,6 +1492,7 @@ $db_updates = [
     [27035, "update_10_29_2026"],
     [27036, "update_11_22_2026"],
     [27037, "update_12_7_2026"],
+    [27038, "update_12_16_2026"],
 ];
 
 ?>

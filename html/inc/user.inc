@@ -284,6 +284,9 @@ function show_user_info_private($user) {
         &middot; <a href=\"edit_user_info_form.php?$url_tokens\">".tra("other account info")."</a>"
         .$delete_account_str
     );
+    row2(tra("Logged-in sessions"),
+        "<a href=\"sessions.php\">".tra("View")."</a>"
+    );
     if (!UNIQUE_USER_NAME) {
         row2(tra("User ID")."<br/><p class=\"small\">".tra("Used in community functions")."</p>", $user->id);
     }

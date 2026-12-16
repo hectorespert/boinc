@@ -343,6 +343,7 @@ function delete_user($user) {
     BoincBadgeUser::delete("user_id=$user->id");
     BoincFriend::delete_aux("user_src=$user->id or user_dest=$user->id");
     BoincToken::delete_for_user($user->id);
+    web_session_end_all($user->id);
     $user->delete();
 }
 ?>

@@ -801,6 +801,39 @@ create table token (
     primary key (token)
 ) engine=InnoDB;
 
+create table user_session (
+    id_hash                 char(64)        not null,
+        -- SHA-256 of the PHP session id; the id itself isn't stored
+    userid                  integer         not null default 0,
+    remember_id             integer         not null default 0,
+        -- user_remember.id this session was started from, if any
+    data                    blob            not null,
+    ip_addr                 varchar(64)     not null default '',
+    user_agent              varchar(254)    not null default '',
+    create_time             integer         not null,
+    last_activity           integer         not null,
+    primary key (id_hash),
+    index us_user (userid),
+    index us_activity (last_activity)
+) engine=InnoDB;
+
+create table user_remember (
+    id                      integer         not null auto_increment,
+    series                  char(32)        not null,
+    token_hash              char(64)        not null,
+    prev_token_hash         char(64)        not null default '',
+    prev_valid_until        integer         not null default 0,
+    userid                  integer         not null,
+    ip_addr                 varchar(64)     not null default '',
+    user_agent              varchar(254)    not null default '',
+    create_time             integer         not null,
+    last_used               integer         not null,
+    expire_time             integer         not null,
+    primary key (id),
+    unique (series),
+    index ur_user (userid)
+) engine=InnoDB;
+
 create table user_deleted (
     userid                  integer         not null,
     public_cross_project_id varchar(254)    not null,
