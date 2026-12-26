@@ -1,12 +1,30 @@
-// Dev container for building BOINC on Linux (Ubuntu 24.04).
-// Build the libraries, client and boinccmd with:
+// Dev container for building and running BOINC on Linux (Ubuntu 24.04).
+// Build the libraries, client, boinccmd, Manager and server with:
 //   ./_autosetup
-//   ./configure --disable-server --enable-client --disable-manager
+//   ./configure --enable-client --enable-manager --enable-server
 //   make -j$(nproc)
+// Use --disable-client, --disable-manager or --disable-server to skip
+// components you don't need.
+//
+// GUI programs such as the Manager use the desktop on port 6080
+// (open it in a browser, password "vscode").
+//
+// To run a project web site: start MariaDB and Apache with
+// "sudo service mariadb start" and "sudo service apache2 start",
+// create a project with tools/make_project, let Apache read it with
+// "sudo usermod -aG vscode www-data", and include the project's
+// httpd.conf in /etc/apache2/conf-enabled.
 {
     "name": "BOINC (Ubuntu 24.04)",
     "build": {
         "dockerfile": "Dockerfile"
+    },
+    "features": {
+        "ghcr.io/devcontainers/features/desktop-lite:1": {}
+    },
+    "forwardPorts": [6080],
+    "portsAttributes": {
+        "6080": { "label": "Desktop" }
     },
     "remoteUser": "vscode",
     "customizations": {
