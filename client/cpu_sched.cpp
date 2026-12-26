@@ -404,11 +404,11 @@ void CLIENT_STATE::assign_results_to_projects() {
     for (RESULT *rp: results) {
         if (rp->already_selected) continue;
         if (rp->uses_coprocs()) continue;
+        PROJECT *project = rp->project;
+        if (project->next_runnable_result) continue;
         if (lookup_active_task_by_result(rp)) continue;
         if (!rp->runnable()) continue;
 
-        PROJECT *project = rp->project;
-        if (project->next_runnable_result) continue;
         project->next_runnable_result = rp;
     }
 }
@@ -1774,7 +1774,7 @@ void CLIENT_STATE::request_schedule_cpus(const char* where) {
 
 // Find the active task for a given result
 //
-ACTIVE_TASK* CLIENT_STATE::lookup_active_task_by_result(RESULT* rep) {
+ACTIVE_TASK* CLIENT_STATE::lookup_active_task_by_result(const RESULT* rep) {
     for (ACTIVE_TASK* atp: active_tasks.active_tasks) {
         if (atp->result == rep) {
             return atp;
