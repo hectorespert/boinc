@@ -260,20 +260,31 @@ function show_profile($user, $logged_in_user, $screen_mode = false) {
         row1(output_transform($profile->response2, $options), 2, "foobar");
     }
 
-    // voting links carry request tokens, so show them only to logged-in users
+    // the vote forms carry request tokens, so show them only to logged-in users
     //
     if ($logged_in_user && !$can_edit && !$screen_mode) {
-        $tokens = url_tokens();
         row1(tra("Your feedback on this profile"));
         row2(
             tra("Recommend this profile for User of the Day:"),
-            tra("I %1 like %2 this profile", "<a href=\"profile_rate.php?userid=".$user->id."&amp;vote=recommend$tokens\">", "</a>")
+            profile_vote_form($user, "recommend", tra("Recommend"))
         );
         row2(
             tra("Alert administrators to an offensive profile:"),
-            tra("I %1 do not like %2 this profile", "<a href=\"profile_rate.php?userid=".$user->id."&amp;vote=reject$tokens\">", "</a>")
+            profile_vote_form($user, "reject", tra("Report as offensive"))
         );
     }
+}
+
+// A POST form with a single button that votes on $user's profile.
+// $vote is "recommend" or "reject".
+//
+function profile_vote_form($user, $vote, $label) {
+    return '<form method="post" action="profile_rate.php">'
+        .form_tokens()
+        .'<input type="hidden" name="userid" value="'.$user->id.'">'
+        .'<input type="hidden" name="vote" value="'.$vote.'">'
+        .submit_button_text($label)
+        .'</form>';
 }
 
 
