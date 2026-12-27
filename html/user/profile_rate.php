@@ -21,12 +21,13 @@ require_once("../inc/boinc_db.inc");
 
 if (DISABLE_PROFILES) error_page("Profiles are disabled");
 
-check_get_args(array("userid", "vote"));
+check_get_args(array("userid", "vote", "tnow", "ttok"));
 
 $userid = get_int('userid');
 $vote = get_str('vote');
 
 $logged_in_user = get_logged_in_user();
+check_tokens();
 if ($vote != "recommend" && $vote != "reject") {
     error_page(tra("Invalid vote type:")." ".htmlentities($vote));
 }
